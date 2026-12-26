@@ -70,6 +70,9 @@ check CONFIG_BLK_DEV_INITRD
 check CONFIG_MIPS_RAW_APPENDED_DTB
 check CONFIG_BINFMT_ELF
 check_val CONFIG_ZBOOT_LOAD_ADDRESS 0x80b71000
+# raiz/overlay desde flash (sin esto el kernel es solo-initramfs: no arranca de NAND)
+check CONFIG_SQUASHFS
+check CONFIG_JFFS2_FS
 # consola/hw
 check CONFIG_SERIAL_8250
 check CONFIG_SERIAL_8250_CONSOLE

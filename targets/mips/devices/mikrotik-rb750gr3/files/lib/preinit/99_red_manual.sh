@@ -33,7 +33,8 @@ red_manual() {
 	if [ -d /sys/class/net/wan ]; then
 		ifconfig wan "$WAN_IP" netmask "$NETMASK" up 2>/dev/null
 	fi
-	# dropbear (hostkey generada -R)
-	/usr/sbin/dropbear -R 2>/dev/null
+	# dropbear (hostkey generada -R; -B permite root sin password en este
+	# initramfs de rescate -> SSH siempre disponible aunque no haya claves)
+	/usr/sbin/dropbear -R -p 22 -B 2>/dev/null
 }
 boot_hook_add initramfs red_manual

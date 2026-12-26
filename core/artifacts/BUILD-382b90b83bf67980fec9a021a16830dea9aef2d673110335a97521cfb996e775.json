@@ -1,0 +1,16 @@
+{
+  "version": "382b90b8",
+  "fecha": "2026-12-25T21:23:31-06:00",
+  "kernel": "6.12.94",
+  "bin": "bin/targets/ramips/mt7621/openwrt-ramips-mt7621-mikrotik_routerboard-750gr3-initramfs-kernel.bin",
+  "bin_sha256": "382b90b83bf67980fec9a021a16830dea9aef2d673110335a97521cfb996e775",
+  "bin_bytes": "4270972",
+  "config_sha256": "ccc05883e98f9aa51688864e9e58559d0e6e97856446b8c9b8b6bc4d435a83b3",
+  "symbols": {"y": 729, "m": 21},
+  "initramfs_cpio_files": 539,
+  "initramfs_apps": 67,
+  "target_packages_default": "base-files ca-bundle dnsmasq dropbear firewall4 fstools kmod-crypto-hw-eip93 kmod-gpio-button-hotplug kmod-leds-gpio kmod-nft-offload kmod-usb3 libc libgcc libustream-mbedtls logd mtd netifd nftables odhcp6c odhcpd-ipv6only ppp ppp-mod-pppoe procd-ujail uci uclient-fetch urandom-seed urngd ",
+  "toolchain": "toolchain-mipsel_24kc_gcc-14.3.0_musl",
+  "entry": "0x80b71000",
+  "max_bytes": 6987776
+}

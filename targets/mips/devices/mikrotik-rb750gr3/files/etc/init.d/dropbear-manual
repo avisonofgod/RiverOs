@@ -5,7 +5,12 @@ STOP=5
 start() {
 	mkdir -p /etc/dropbear
 	[ -f /etc/dropbear/dropbear_ed25519_host_key ] || /usr/bin/dropbearkey -t ed25519 -f /etc/dropbear/dropbear_ed25519_host_key -s 256 2>/dev/null
-	/usr/sbin/dropbear -p 22 -s -g 2>/dev/null
+	# Si preinit (initramfs) ya levanto dropbear, no relanzar
+	pidof dropbear >/dev/null 2>&1 && { echo "dropbear-manual: ya corriendo" > /tmp/dropbear-manual.log; return 0; }
+	# -B: permitir root sin password (imagen de rescate; ver docs/security.md)
+	# en background: si queda en primer plano el init de procd se cuelga en S95
+	/usr/sbin/dropbear -p 22 -B >> /tmp/dropbear-manual.log 2>&1 &
+	echo "started pid $!" >> /tmp/dropbear-manual.log
 }
 stop() {
 	killall dropbear 2>/dev/null
