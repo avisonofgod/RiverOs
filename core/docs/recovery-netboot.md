@@ -1,5 +1,11 @@
 # RiverOs — Recuperacion / Rollback (netboot)
 
+> Para escribir la flash desde el initramfs (layout del sysupgrade, `dd` al
+> firmware y pitfalls de busybox) ver `nand-flash.md`. Resumen: el push de
+> reset es ETHERBOOT (carga a RAM y salta, NO escribe npk); se escribe el
+> sysupgrade COMPLETO desde offset 0 de la particion `firmware`
+> (`/dev/mtdblock6`), nunca kernel y rootfs por separado.
+
 ## Principio
 
 El initramfs de recuperacion corre en RAM y NO depende de la imagen

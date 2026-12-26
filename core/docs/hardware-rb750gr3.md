@@ -2,7 +2,7 @@
 
 - SoC: MediaTek MT7621, **mipsel_24kc**, 880 MHz dual
 - RAM: 256 MB DDR3
-- Flash: 16 MB NAND (MTD/UBI)
+- Flash: **16 MB SPI-NOR** (w25q128jv), particiones fijas (`firmware` 0xfc0000 = kernel yaffs + squashfs + rootfs_data jffs2). NO es NAND/UBI. Ver `nand-flash.md`
 - Switch: MT7530 (DSA) — 5 puertos GbE + puerto CPU interno
 - RouterBOOT: **6.47.10 (v6)** → sysupgrade **PLAIN** (NO -v7, brick)
 
