@@ -73,6 +73,9 @@ check_val CONFIG_ZBOOT_LOAD_ADDRESS 0x80b71000
 # raiz/overlay desde flash (sin esto el kernel es solo-initramfs: no arranca de NAND)
 check CONFIG_SQUASHFS
 check CONFIG_JFFS2_FS
+# sin overlayfs mount_root no puede montar el overlay: /etc queda read-only
+# -> dropbear no crea host keys -> no hay ssh en NAND
+check CONFIG_OVERLAY_FS
 # consola/hw
 check CONFIG_SERIAL_8250
 check CONFIG_SERIAL_8250_CONSOLE

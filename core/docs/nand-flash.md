@@ -182,6 +182,39 @@ Fix: `CONFIG_SQUASHFS=y` y `CONFIG_JFFS2_FS=y` en el kernel.config del
 perfil; rebuild; reflashear (sec. 3). Comprobar en el build:
 `grep -E '^CONFIG_(SQUASHFS|JFFS2_FS)=y' build_dir/.../linux-6.12.94/.config`.
 
+## 6c. NAND funcional: OVERLAY_FS + overlay jffs2 + ssh (2026-12-25 23:30)
+
+Tercer requisito del kernel, tras SQUASHFS/JFFS2: **`CONFIG_OVERLAY_FS=y`**.
+Sin overlayfs, `mount_root` no puede fusionar squashfs+jffs2 y `/` queda
+read-only (síntoma: el RB arranca y hace ping, pero `ssh` da REFUSED porque
+dropbear no puede crear host keys en `/etc/dropbear`; y los scripts no
+pueden escribir en `/etc`). En RAM no se nota porque el initramfs es ramfs.
+
+Primer arranque tras borrar rootfs_data:
+
+```
+mount_root: jffs2 not ready yet, using temporary tmpfs overlay
+... jffs2_build_filesystem(): erasing all blocks after the end marker...
+... mount_root: switching to jffs2 overlay          (siguiente reboot)
+```
+
+Es decir: el primer boot usa overlay tmpfs (cambios no persisten), el
+segundo ya monta `/dev/mtdblock9 on /overlay type jffs2` y persiste.
+
+Estado verificado (cable en ether1 = wan):
+- `ssh -i ~/.ssh/id_ed25519 root@192.168.88.3` OK (dropbear estandar, S19,
+  con `/etc/config/dropbear` enable=1; `dropbear-manual` solo es fallback y
+  registra "ya corriendo").
+- `br-lan` (lan2-5) con 192.168.10.1 via `config device`; `ip link` muestra
+  eth0 (cpu), wan, lan2..lan5 master br-lan.
+- **No hay firewall en la imagen** (sin nft/dnsmasq/pppd/odhcpd): por eso
+  el ssh entra tambien por wan, sin cambiar el cable a la LAN.
+- `rename-ports` tenia el guard invertido (renombraba cuando la UCI usa
+  wan/lan2-5): corregido; ahora cancela con la UCI actual.
+- bin v33 actual: initramfs 4 308 188 B sha `710960a9…f734`;
+  sysupgrade 4 522 612 B sha `6c46035d…685f`, 47 bloques kernel
+  (sha `8fc32908…1ba2`) + 23 squashfs = 70 bloques.
+
 ## 7. Ruta minimal -> completo
 
 1. `dhcp-boot=riveros-6.12.94-initramfs-kernel.bin` + push de reset ->
