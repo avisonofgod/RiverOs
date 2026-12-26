@@ -1,0 +1,28 @@
+[package]
+name = "Risp"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0"
+
+# Perfil release optimizado (2026-08-22): LTO + strip + panic abort
+# reduce el binario (~6MB -> ~4MB) y algo de CPU en hot path.
+# Seguro: el codigo NO usa catch_unwind (verificado).
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[dependencies]
+axum = "0.7"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio", "server"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+rand = "0.8"
+md-5 = "0.10"
+tower-http = { version = "0.5", features = ["fs", "set-header"] }
+tower = { version = "0.4", features = ["util"] }
+ipnet = "2"
+base64 = "0.22"

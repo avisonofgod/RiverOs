@@ -1,0 +1,69 @@
+#!/bin/sh
+# Arrancado por /etc/init.d/local al boot
+# Risp se encarga de nftables, QoS, MWAN, sessiones
+# Solo necesario: interfaces + ip_forward + start Risp + pppoe-server
+#
+# 2026-08-08: pool PPPoE parametrizado desde /etc/Risp/ppp-radius.json
+# (antes -R 192.168.20.100 -N 100 hardcodeado). El pool es provisional:
+# la IP FINAL del cliente la asigna el servidor RADIUS del hub (Framed-IP-Address).
+
+# Interfaces (respaldo por si /etc/network/interfaces falla)
+# FIX 2026-08-21: ELIMINADA IP residual eth3 (hotspot vive en br0 desde
+# 2026-08-15; esta linea la duplicaba con br0)
+ip addr add 192.168.3.105/24 dev eth1 2>/dev/null || true
+ip link set eth3 up 2>/dev/null || true
+
+# ip_forward
+echo 1 > /proc/sys/net/ipv4/ip_forward
+
+# FIX (2026-08-15): tras reboot quedo ip_forward=0 y las tablas wan1/wan2
+# del MWAN vacias -> clientes hotspot/PPPoE sin internet hasta activar a
+# mano. Defensa en profundidad:
+# 1) sysctl.d/99-Risp.conf (kernel aplica ip_forward al boot, independiente
+#    de este script)
+# 2) rutas de las tablas MWAN con replace (idempotente, sin depender de
+#    ningun agente externo).
+ip route replace default via 192.168.2.1 dev eth0 table wan1 2>/dev/null || true
+ip route replace default via 192.168.3.1 dev eth1 table wan2 2>/dev/null || true
+
+# Pool PPPoE desde la config (fallback al provisional .100 + 100)
+POOL_START=192.168.20.100
+POOL_END=192.168.20.199
+if [ -f /etc/Risp/ppp-radius.json ]; then
+  S=$(grep -o '"pool_start"[^,]*' /etc/Risp/ppp-radius.json | grep -o '[0-9.]*' | head -1)
+  E=$(grep -o '"pool_end"[^,]*' /etc/Risp/ppp-radius.json | grep -o '[0-9.]*' | head -1)
+  [ -n "$S" ] && POOL_START="$S"
+  [ -n "$E" ] && POOL_END="$E"
+fi
+S_LAST=$(echo "$POOL_START" | cut -d. -f4)
+E_LAST=$(echo "$POOL_END" | cut -d. -f4)
+COUNT=$((E_LAST - S_LAST + 1))
+[ "$COUNT" -lt 1 ] && COUNT=100
+
+# H18 CRITICO (2026-09-25): el nodo /dev/ppp NO existe tras el boot (mdev no lo
+# crea) y pppd muere con "Couldn't open the /dev/ppp device" -> 0 sesiones PPPoE.
+# Lo creaba el init OpenRC `pppoe` en su start_pre; al retirar ese servicio
+# (H13) el paso se perdio y esto se detecto el 2026-09-25 tras un reinicio real
+# (39 min sin PPPoE). Se crea aqui ANTES de arrancar el master.
+[ -c /dev/ppp ] || { mknod /dev/ppp c 108 0 2>/dev/null && chmod 600 /dev/ppp; }
+
+# PPPoE server (solo servicio; arranca ACTIVADO junto con Risp)
+# pgrep -f con [c]orchete para no encontrarse a si mismo
+pgrep -f "[p]ppoe-server -I" >/dev/null || \
+  setsid /usr/sbin/pppoe-server -I br0.881 -N "$COUNT" -m 1412 \
+    -q /usr/sbin/pppd -L 192.168.20.1 -R "$POOL_START" >/dev/null 2>&1 &
+
+# dnsmasq sync: lo hace Risp al arrancar (dns::sync_dnsmasq_iface, nativo
+# desde 2026-08-24 — el script Risp-sync-dnsmasq.sh fue eliminado).
+
+# R6 (2026-08-24): /etc/Risp/*.json contienen secrets (radius, cookies,
+# sessions, wg-peers) — SOLO root. Risp escribe con 0600 (write_json_0600);
+# esto cubre archivos pre-existentes y cualquier escritura externa.
+chmod 700 /etc/Risp 2>/dev/null || true
+chmod 600 /etc/Risp/*.json 2>/dev/null || true
+
+# Risp hace todo: nftables, MWAN, dnsmasq gestion, sessiones
+# OJO: pidof Risp falla (comm truncado "./target/rel") -> usar pgrep -f
+# 2026-08-14: ulimit -n 65535 — el portal :80 acumulaba ~1004 conexiones
+# ESTAB (1 FD c/u) y agotaba el ulimit soft 1024 -> EMFILE -> caida total.
+pgrep -f "[t]arget/release/Risp" >/dev/null || { ulimit -n 65535; nohup /root/Risp/target/release/Risp > /dev/null 2>&1 & }

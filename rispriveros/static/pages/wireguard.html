@@ -1,0 +1,256 @@
+<div class="page-header">
+  <h3 class="page-title">🔒 WireGuard</h3>
+  <div style="display:flex;gap:0.5rem">
+    <button class="btn-primary" onclick="cargarTodoWG()">⟳ Refrescar</button>
+  </div>
+</div>
+
+<!-- TABS: solo en navbar inferior (subnav) -->
+
+<!-- SECCION INTERFACES -->
+<div id="sec-wg-ifaces" class="wg-sec">
+  <div style="display:flex;gap:0.5rem;padding:8px 0">
+    <button class="btn btn-primary" onclick="mostrarAddIface()">+ Add Interface</button>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <tr>
+      <th>Name</th><th>Public Key</th><th>Listen Port</th><th>Address</th><th>Peers</th><th>Status</th><th></th>
+    </tr>
+    <tbody id="wg-ifaces-tbody"><tr><td colspan="7" class="page-empty">Cargando...</td></tr></tbody>
+  </table>
+  </div>
+</div>
+
+<!-- SECCION PEERS -->
+<div id="sec-wg-peers" class="wg-sec" style="display:none">
+  <div style="display:flex;gap:0.5rem;padding:8px 0;align-items:center">
+    <button class="btn btn-primary" onclick="mostrarAddPeer()">+ Add Peer</button>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <tr>
+      <th>Interface</th><th>Public Key</th><th>Endpoint</th><th>Allowed IPs</th><th>Handshake</th><th>RX</th><th>TX</th><th></th>
+    </tr>
+    <tbody id="wg-peers-tbody"><tr><td colspan="8" class="page-empty">Cargando...</td></tr></tbody>
+  </table>
+  </div>
+</div>
+
+<style>
+.wg-sec { padding:12px; }
+</style>
+
+<script>
+// FUSION 2026-08-15: /wireguard/interfaces + /wireguard/peers -> /wireguard
+var WG_TABS = [
+  {key:'ifaces', label:'Interfaces'},
+  {key:'peers',  label:'Peers'}
+];
+function renderSubnavWG(which){
+  renderSubnavTabs(WG_TABS, which, 'tabWG');
+}
+window.renderSubnavWG = renderSubnavWG;
+
+function tabWG(which){
+  document.getElementById('sec-wg-ifaces').style.display = which==='ifaces' ? '' : 'none';
+  document.getElementById('sec-wg-peers').style.display = which==='peers' ? '' : 'none';
+  renderSubnavWG(which);
+  if(which==='ifaces') cargarWireguard();
+  if(which==='peers') cargarPeers();
+}
+function cargarTodoWG(){ cargarWireguard(); cargarPeers(); }
+window.tabWG = tabWG;
+window.cargarTodoWG = cargarTodoWG;
+
+/* ── INTERFACES (de wireguard-interfaces.html) ── */
+(function(){
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function wgRow(x){
+  var sc = x.status==='up' ? 'badge badge-up' : 'badge badge-down';
+  var sl = x.status==='up' ? 'up' : 'down';
+  var en = x.enabled ? '<span class="badge badge-up">enabled</span>' : '<span class="badge badge-down">disabled</span>';
+  var btn = x.enabled
+    ? '<button class="btn btn-sm" onclick="toggleWgIface(\''+esc(x.name)+'\',false)">Disable</button> '
+    : '<button class="btn btn-sm btn-primary" onclick="toggleWgIface(\''+esc(x.name)+'\',true)">Enable</button> ';
+  return '<tr>'+
+    '<td style="font-weight:600;font-family:monospace">'+esc(x.name)+'</td>'+
+    '<td style="font-family:monospace;font-size:12px;color:#60a5fa"><span title="'+esc(x.public_key||'')+'">'+esc((x.public_key||'--').substring(0,20))+'..</span></td>'+
+    '<td style="font-family:monospace;color:#f59e0b">'+(x.listen_port||'--')+'</td>'+
+    '<td style="font-family:monospace">'+esc(x.address||'--')+'</td>'+
+    '<td style="font-weight:600;color:'+(x.peers_count>0?'#22c55e':'#64748b')+'">'+(x.peers_count||0)+'</td>'+
+    '<td>'+en+' <span class="'+sc+'">'+sl+'</span></td>'+
+    '<td>'+btn+'<button class="btn btn-sm del-btn" onclick="deleteWgIface(\''+esc(x.name)+'\')">[x]</button></td>'+
+  '</tr>';
+}
+
+function renderIfaces(d){
+  var tb = document.getElementById('wg-ifaces-tbody');
+  if(!d || d.length===0){ tb.innerHTML='<tr><td colspan="7" class="page-empty">Sin interfaces</td></tr>'; return; }
+  var h=''; for(var i=0;i<d.length;i++) h+=wgRow(d[i]);
+  tb.innerHTML=h;
+}
+
+function cargar(){
+  fetch('/api/wireguard/interfaces').then(function(r){ return r.json(); }).then(function(d){
+    renderIfaces(d);
+  }).catch(function(){
+    document.getElementById('wg-ifaces-tbody').innerHTML='<tr><td colspan="7" class="page-empty tx-red">Error al cargar</td></tr>';
+  });
+}
+
+function mostrarAddIface(){
+  zModal.show('wg-add-modal','Anadir Interfaz',
+    '<div class="form-group"><label class="form-label">Nombre</label><input id="wg-name" class="form-input" value="wg1" style="font-family:monospace"/></div>'+
+    '<div class="form-group"><label class="form-label">Address</label><input id="wg-addr" class="form-input" value="10.7.0.15/32" style="font-family:monospace"/></div>'+
+    '<div class="form-group"><label class="form-label">Listen Port</label><input id="wg-port" class="form-input" value="51820" type="number"/></div>'+
+    '<div class="form-group"><label class="form-label">Private Key</label><input id="wg-priv" class="form-input" placeholder="base64... (vacio = genera)" style="font-family:monospace"/></div>'+
+    '<div class="form-group"><label class="form-label">MTU</label><input id="wg-mtu" class="form-input" value="1420" type="number"/></div>',
+    'Guardar', function(){
+    var n=document.getElementById('wg-name').value.trim(); if(!n){alert('Nombre requerido');return;}
+      fetch('/api/wireguard/interfaces',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          name:n,
+          address:document.getElementById('wg-addr').value.trim(),
+          listen_port:parseInt(document.getElementById('wg-port').value)||51820,
+          private_key:document.getElementById('wg-priv').value.trim(),
+          dns:'',
+          mtu:parseInt(document.getElementById('wg-mtu').value)||0
+        })
+      }).then(function(r){return r.json();}).then(function(){cargar();zModal.close('wg-add-modal');}).catch(function(e){console.error(e);});
+    }, {size:'lg', cols:2});
+}
+
+function toggleWgIface(name, on){
+  if(!confirm((on?'Habilitar ':'Deshabilitar ')+name+'?')) return;
+  fetch('/api/wireguard/interfaces/'+(on?'enable':'disable'),{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name:name})
+  }).then(function(r){return r.json();}).then(function(d){
+    if(d && !d.ok) alert('Error: '+(d.error||JSON.stringify(d)));
+    cargar();
+  }).catch(function(e){alert('Error: '+e);});
+}
+
+function deleteWgIface(name){
+  if(!confirm('Eliminar interfaz '+name+'?')) return;
+  fetch('/api/wireguard/interfaces',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name})
+  }).then(function(r){return r.json();}).then(function(){cargar();}).catch(function(e){console.error(e);});
+}
+
+window.mostrarAddIface=mostrarAddIface;
+window.toggleWgIface=toggleWgIface;
+window.deleteWgIface=deleteWgIface;
+window.cargarWireguard = cargar;
+})();
+
+/* ── PEERS (de wireguard-peers.html) ── */
+(function(){
+var IFACES = [];
+
+window.ifaceChanged = function(){ cargar(); };
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function tiempoDesde(ts){
+  var now = Math.floor(Date.now() / 1000);
+  var secs = now - parseInt(ts);
+  if(!ts || ts === '0') return '&mdash;';
+  if(secs < 0) return '0s';
+  if(secs < 60) return secs + 's';
+  if(secs < 3600) return Math.floor(secs/60) + 'm ' + (secs%60) + 's';
+  if(secs < 86400) return Math.floor(secs/3600) + 'h ' + Math.floor((secs%3600)/60) + 'm';
+  return Math.floor(secs/86400) + 'd ' + Math.floor((secs%86400)/3600) + 'h';
+}
+
+function peerRow(iface, p){
+  var hs = tiempoDesde(p.handshake);
+  var hsClass = (hs.indexOf('m')>=0||hs.indexOf('h')>=0||hs.indexOf('d')>=0) ? 'badge badge-up' : 'badge badge-down';
+  var off = (p.enabled === false);
+  var en = off ? ' <span class="badge badge-down">disabled</span>' : '';
+  var btn = off
+    ? '<button class="btn btn-sm btn-primary" onclick="togglePeer(\''+esc(iface)+'\',\''+esc(p.public_key)+'\',true)">Enable</button> '
+    : '<button class="btn btn-sm" onclick="togglePeer(\''+esc(iface)+'\',\''+esc(p.public_key)+'\',false)">Disable</button> ';
+  return '<tr>'+
+    '<td style="font-weight:600;font-family:monospace">'+esc(iface)+en+'</td>'+
+    '<td style="font-family:monospace;font-size:12px;color:#60a5fa"><span title="'+esc(p.public_key)+'">'+esc(p.public_key.substring(0,24))+'..</span></td>'+
+    '<td style="font-family:monospace">'+esc(p.endpoint||'--')+'</td>'+
+    '<td style="font-family:monospace;color:#22c55e">'+esc(p.allowed_ips||'--')+'</td>'+
+    '<td><span class="'+hsClass+'">'+hs+'</span></td>'+
+    '<td style="font-family:monospace">'+esc(p.rx||'0')+'</td>'+
+    '<td style="font-family:monospace">'+esc(p.tx||'0')+'</td>'+
+    '<td>'+btn+'<button class="btn btn-sm del-btn" onclick="deletePeer(\''+esc(iface)+'\',\''+esc(p.public_key)+'\')">[x]</button></td>'+
+  '</tr>';
+}
+
+function togglePeer(iface, pk, on){
+  if(!confirm((on?'Habilitar':'Deshabilitar')+' peer en '+iface+'?')) return;
+  fetch('/api/wireguard/peers/'+(on?'enable':'disable'),{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({interface:iface, public_key:pk})
+  }).then(function(r){return r.json();}).then(function(d){
+    if(d && !d.ok) alert('Error: '+(d.error||JSON.stringify(d)));
+    cargar();
+  }).catch(function(e){alert('Error: '+e);});
+}
+
+function renderPeers(rows){
+  var tb = document.getElementById('wg-peers-tbody');
+  if(!rows || rows.length===0){ tb.innerHTML='<tr><td colspan="8" class="page-empty">Sin peers</td></tr>'; return; }
+  var h=''; for(var i=0;i<rows.length;i++) h+=peerRow(rows[i].iface, rows[i].p);
+  tb.innerHTML=h;
+}
+
+// Peers de TODAS las interfaces en una sola tabla (como Interfaces)
+function cargar(){
+  fetch('/api/wireguard/interfaces').then(function(r){ return r.json(); }).then(function(list){
+    list = list || [];
+    IFACES = list.map(function(x){ return x.name; });
+    if(IFACES.length === 0){ renderPeers([]); return; }
+    var jobs = IFACES.map(function(n){
+      return fetch('/api/wireguard/peers/'+n).then(function(r){ return r.json(); }).then(function(d){
+        return (d||[]).map(function(p){ return {iface:n, p:p}; });
+      }).catch(function(){ return []; });
+    });
+    Promise.all(jobs).then(function(arr){
+      var all=[]; for(var i=0;i<arr.length;i++) all = all.concat(arr[i]);
+      renderPeers(all);
+    });
+  }).catch(function(){
+    document.getElementById('wg-peers-tbody').innerHTML='<tr><td colspan="8" class="page-empty tx-red">Error al cargar</td></tr>';
+  });
+}
+
+function mostrarAddPeer(){
+  var opts=''; for(var i=0;i<IFACES.length;i++) opts += '<option value="'+esc(IFACES[i])+'">'+esc(IFACES[i])+'</option>';
+  zModal.show('wg-add-peer-modal','Anadir Peer',
+    '<div class="form-group"><label class="form-label">Interface</label><select id="peer-iface-add" class="form-input" style="font-family:monospace">'+opts+'</select></div>'+
+    '<div class="form-group"><label class="form-label">Public Key</label><input id="peer-pk" class="form-input" placeholder="base64..." style="font-family:monospace"/></div>'+
+    '<div class="form-group"><label class="form-label">Allowed IPs</label><input id="peer-ips" class="form-input" value="10.7.0.15/32" style="font-family:monospace"/></div>'+
+    '<div class="form-group"><label class="form-label">Endpoint (opcional)</label><input id="peer-ep" class="form-input" placeholder="ip:puerto" style="font-family:monospace"/></div>'+
+    '<div class="form-group"><label class="form-label">Preshared Key (opcional)</label><input id="peer-psk" class="form-input" placeholder="base64..." style="font-family:monospace"/></div>'+
+    '<div class="form-group"><label class="form-label">Persistent Keepalive (seg, opcional)</label><input id="peer-ka" class="form-input" value="25" type="number" style="font-family:monospace"/></div>',
+    'Guardar', function(){
+      var pk=document.getElementById('peer-pk').value.trim(); if(!pk){alert('Public Key requerida');return;}
+      var ifc=document.getElementById('peer-iface-add').value;
+      if(!ifc){alert('Interface requerida');return;}
+      fetch('/api/wireguard/peers/add',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({interface:ifc, public_key:pk, allowed_ips:document.getElementById('peer-ips').value.trim(), endpoint:document.getElementById('peer-ep').value.trim(), preshared_key:document.getElementById('peer-psk').value.trim(), persistent_keepalive:parseInt(document.getElementById('peer-ka').value)||0})
+      }).then(function(r){return r.json();}).then(function(){cargar();zModal.close('wg-add-peer-modal');}).catch(function(e){console.error(e);});
+    }, {size:'lg', cols:2});
+}
+
+function deletePeer(iface, pk){
+  if(!confirm('Quitar peer de '+iface+'?')) return;
+  fetch('/api/wireguard/peers/delete',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({interface:iface, public_key:pk})
+  }).then(function(r){return r.json();}).then(function(){cargar();}).catch(function(e){console.error(e);});
+}
+
+window.mostrarAddPeer=mostrarAddPeer;
+window.togglePeer=togglePeer;
+window.deletePeer=deletePeer;
+window.cargarPeers = cargar;
+})();
+
+tabWG('ifaces');
+</script>

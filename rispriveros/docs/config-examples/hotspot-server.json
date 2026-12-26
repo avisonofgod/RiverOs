@@ -1,0 +1,16 @@
+{
+  "_comment": "Ejemplo solo-doc. Config real en /etc/Risp/hotspot-server.json (0600, 399 B). Actualizado 2026-10-07 (secretos enmascarados ***).",
+  "iface": "br0",
+  "gw": "192.168.10.1",
+  "html_dir": "/root/Risp/static/hotspot",
+  "idle_timeout": 600,
+  "shared_users": 1,
+  "rate_limit": "1M/2M 2M/3M",
+  "radius": "161.97.67.63:1812",
+  "radius_secret": "***",
+  "coa_enabled": true,
+  "coa_mode": "poll",
+  "coa_poll_url": "http://161.97.67.63/zpot-coa/sessions.php?secret=***",
+  "rt_sample_s": 2,
+  "rt_idle_s": 15
+}

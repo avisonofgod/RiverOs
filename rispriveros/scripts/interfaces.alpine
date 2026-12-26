@@ -1,0 +1,39 @@
+# Config generada por Risp (Risp)
+# Persistente post-reboot — copia fiel de /etc/network/interfaces en Alpine
+# Verificado 2026-09-25: el archivo real difiere SOLO en estas dos lineas de
+# comentario de cabecera; el resto (interfaces, bridges, VLAN 881, wg0) es identico.
+auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet static
+    address 192.168.2.102/24
+    gateway 192.168.2.1
+
+auto eth1
+iface eth1 inet static
+    address 192.168.3.105/24
+
+auto eth2
+iface eth2 inet manual
+
+auto eth3
+iface eth3 inet manual
+
+auto br0
+iface br0 inet static
+    address 192.168.10.1/24
+    bridge_ports eth2 eth3
+    bridge_stp off
+    bridge_fd 0
+
+auto br0.881
+iface br0.881 inet static
+    address 192.168.20.1/24
+    vlan-raw-device br0
+    vlan-id 881
+
+auto wg0
+iface wg0 inet manual
+    pre-up wg-quick up wg0
+    post-down wg-quick down wg0

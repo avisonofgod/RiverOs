@@ -1,0 +1,58 @@
+[
+  {
+    "nombre": "Omada principal",
+    "ip": "161.97.67.63",
+    "dhcp_option": "138",
+    "puertos_tcp": "29810-29814,8043,8088,8843",
+    "puertos_udp": "29810-29814,27001,123",
+    "comment": "controlador Omada + RADIUS"
+  },
+  {
+    "nombre": "UniFi principal",
+    "ip": "161.97.67.63",
+    "dhcp_option": "43",
+    "puertos_tcp": "8080,8443",
+    "puertos_udp": "3478,10001",
+    "comment": "controlador UniFi"
+  },
+  {
+    "nombre": "Omada cloud",
+    "ip": "44.193.125.236",
+    "dhcp_option": "",
+    "puertos_tcp": "",
+    "puertos_udp": "",
+    "comment": "cloud Omada"
+  },
+  {
+    "nombre": "Omada cloud",
+    "ip": "18.213.142.156",
+    "dhcp_option": "",
+    "puertos_tcp": "",
+    "puertos_udp": "",
+    "comment": "cloud Omada"
+  },
+  {
+    "nombre": "Omada cloud",
+    "ip": "34.238.17.94",
+    "dhcp_option": "",
+    "puertos_tcp": "",
+    "puertos_udp": "",
+    "comment": "cloud Omada"
+  },
+  {
+    "nombre": "Omada cloud",
+    "ip": "54.243.197.97",
+    "dhcp_option": "",
+    "puertos_tcp": "",
+    "puertos_udp": "",
+    "comment": "cloud Omada"
+  },
+  {
+    "nombre": "Wikipedia",
+    "ip": "208.80.154.224",
+    "dhcp_option": "",
+    "puertos_tcp": "80,443",
+    "puertos_udp": "",
+    "comment": "walled garden legacy"
+  }
+]

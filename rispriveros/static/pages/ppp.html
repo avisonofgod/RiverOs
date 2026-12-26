@@ -1,0 +1,659 @@
+<div class="page-header">
+  <h3 class="page-title">📡 PPP</h3>
+  <div style="display:flex;gap:0.5rem">
+    <button class="btn-primary" onclick="cargarTodoPPP()">⟳ Refrescar</button>
+  </div>
+</div>
+
+<!-- TABS: solo en navbar inferior (subnav) -->
+
+<!-- SECCION SERVER -->
+<div id="sec-ppp-server" class="ppp-sec">
+  <div class="card">
+    <div class="card-body" style="padding:24px">
+      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+        <div style="font-size:1.1rem">Estado:</div>
+        <span id="pppoeStateBadge" style="padding:8px 18px;border-radius:20px;font-weight:700;font-size:1.05rem">
+          Cargando...
+        </span>
+        <span id="pppoePids" style="font-family:monospace;font-size:0.85rem;color:#888"></span>
+        <div style="margin-left:auto">
+          <button id="pppoeToggleBtn" class="btn" onclick="togglePppoeServer()"
+                  style="padding:10px 26px;border:none;border-radius:8px;cursor:pointer;font-size:15px;font-weight:600">
+            ...
+          </button>
+        </div>
+      </div>
+      <div id="pppoeMsg" style="margin-top:14px;font-size:0.9rem;min-height:1.2em"></div>
+      <div style="margin-top:14px;font-size:0.8rem;color:#777;line-height:1.6">
+        Comando: <code>/usr/sbin/pppoe-server -I br0.881 -N 100 -m 1412 -q /usr/sbin/pppd
+        -L 192.168.20.1 -R 192.168.20.100</code><br>
+        ⚠️ <b>Stop</b> impide nuevas conexiones; las sesiones activas quedan
+        hasta que el CPE reconecte.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SECCION SECRETS -->
+<div id="sec-ppp-secrets" class="ppp-sec" style="display:none">
+  <span class="text-muted">Usuarios gestionados en FreeRADIUS/daloRADIUS (solo lectura)</span>
+  <div id="ppp-secrets-content">
+    <div class="loading">Cargando secrets PPP...</div>
+  </div>
+</div>
+
+<!-- SECCION ACTIVE -->
+<div id="sec-ppp-active" class="ppp-sec" style="display:none">
+  <div id="ppp-active-content">
+    <div class="loading">Cargando sesiones activas...</div>
+  </div>
+</div>
+
+<!-- SECCION LOGS -->
+<div id="sec-ppp-logs" class="ppp-sec" style="display:none">
+  <div style="display:flex;gap:0.5rem;padding:8px 0">
+    <button class="btn-ghost" onclick="loadPppLogs()">🔄 Refresh</button>
+    <button class="btn-secondary" onclick="loadPppAuthLogs()">🔐 Auth RADIUS</button>
+  </div>
+  <div class="table-wrap">
+  <table style="width:100%;border-collapse:collapse;font-size:0.8rem">
+    <thead>
+      <tr style="border-bottom:1px solid #d1d5db">
+        <th style="text-align:left;padding:0.5rem 0.75rem;color:var(--clr-text-muted);font-weight:500;width:150px">Hora</th>
+        <th style="text-align:left;padding:0.5rem 0.75rem;color:var(--clr-text-muted);font-weight:500">Log (pppd / pppoe-server)</th>
+      </tr>
+    </thead>
+    <tbody id="ppp-logs-tbody"><tr><td colspan="2" class="page-empty">Cargando...</td></tr></tbody>
+  </table>
+  </div>
+</div>
+
+<!-- SECCION RADIUS AUTH -->
+<div id="sec-ppp-radius" class="ppp-sec" style="display:none">
+  <span id="pppRadiusBadge" class="badge badge-secondary">Estado: cargando...</span>
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-body">
+      <p style="margin:0 0 12px 0;color:var(--clr-text-muted);font-size:.85rem">
+        Autentica los clientes PPPoE contra el servidor RADIUS externo usando el plugin
+        <code>radius.so</code> de pppd (Alpine actúa como NAS). Los usuarios y sus
+        velocidades se gestionan en el RADIUS; Risp solo genera la config NAS y aplica
+        el QoS desde las VSAs del Access-Accept (mismo formato que hotspot:
+        <code>rate_up/rate_down ceil_up/ceil_down</code>).
+      </p>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body">
+      <div id="pppRadiusForm">
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Habilitar RADIUS</label>
+            <select id="pr-enabled" class="form-input">
+              <option value="true">Si</option>
+              <option value="false">No</option>
+            </select>
+            <small class="form-hint">Si = pppd autentica contra RADIUS (plugin radius.so). No = chap-secrets local (actual).</small>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Servidor RADIUS</label>
+            <select id="pr-server" class="form-input">
+              <option value="">Cargando...</option>
+            </select>
+            <small class="form-hint">Selecciona el servidor ya agregado en RADIUS → Servers. Se usa su IP/puertos/secret/timeout/retries.</small>
+          </div>
+          <div class="form-group">
+            <label class="form-label">NAS-Identifier</label>
+            <input type="text" id="pr-nasid" class="form-input" placeholder="Risp">
+            <small class="form-hint">Opcional (attr 32). Si se define, no se envía NAS-IP-Address.</small>
+          </div>
+          <div class="form-group">
+            <label class="form-label">NAS-IP-Address</label>
+            <input type="text" id="pr-nasip" class="form-input" placeholder="192.168.20.1">
+            <small class="form-hint">IP del NAS visible para el RADIUS (default: gateway PPPoE).</small>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Fallback local</label>
+            <select id="pr-fallback" class="form-input">
+              <option value="true">Si (radius,local)</option>
+              <option value="false">No (radius only)</option>
+            </select>
+            <small class="form-hint">Si RADIUS no responde (timeout), intenta chap-secrets local. Recomendado Si al principio.</small>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Accounting RADIUS</label>
+            <select id="pr-acct" class="form-input">
+              <option value="true">Si</option>
+              <option value="false">No</option>
+            </select>
+            <small class="form-hint">Envía Acct-Start/Stop al puerto 1813 del servidor.</small>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Pool IP (inicio)</label>
+            <input type="text" id="pr-pool-start" class="form-input" placeholder="192.168.20.2">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Pool IP (fin)</label>
+            <input type="text" id="pr-pool-end" class="form-input" placeholder="192.168.20.200">
+          </div>
+          <div class="form-group">
+            <label class="form-label">DNS 1</label>
+            <input type="text" id="pr-dns1" class="form-input" placeholder="192.168.20.1">
+          </div>
+          <div class="form-group">
+            <label class="form-label">DNS 2</label>
+            <input type="text" id="pr-dns2" class="form-input" placeholder="8.8.8.8">
+          </div>
+        </div>
+        <div style="margin-top:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="btn-primary" onclick="pppRadiusSave(false)" style="padding:10px 20px">💾 Guardar config</button>
+          <button class="btn-primary" onclick="pppRadiusSave(true)" style="padding:10px 20px;background:#dc2626">🔄 Guardar + Reiniciar PPPoE</button>
+          <span id="pppRadiusMsg" style="font-size:.85rem"></span>
+        </div>
+        <div style="margin-top:10px;font-size:.8rem;color:#f59e0b" id="pppRadiusWarn"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="card-body">
+      <h4 style="margin:0 0 10px 0;color:var(--accent-amber)">Archivos generados (estado en disco)</h4>
+      <div id="pppRadiusStatus" style="font-family:monospace;font-size:.8rem;line-height:1.7;white-space:pre-wrap">Cargando...</div>
+    </div>
+  </div>
+</div>
+
+<style>
+.ppp-sec { padding:12px; }
+</style>
+
+<script>
+// FUSION 2026-08-15: /ppp/server + /ppp/secrets + /ppp/active + /ppp/logs + /ppp/radius -> /ppp
+// ⚠️ POLLING POR TAB: cada tab arranca su intervalo solo cuando esta activo
+// y lo limpia al cambiar (evita N polls simultaneos en la pagina fusionada).
+var PPP_TABS = [
+  {key:'server',  label:'Server'},
+  {key:'secrets', label:'Secrets'},
+  {key:'active',  label:'Active'},
+  {key:'logs',    label:'Logs'},
+  {key:'radius',  label:'RADIUS Auth'}
+];
+var pppTimers = {};
+var pppTabActual = 'server';
+
+function renderSubnavPPP(which){
+  renderSubnavTabs(PPP_TABS, which, 'tabPPP');
+}
+window.renderSubnavPPP = renderSubnavPPP;
+
+function pppClearTimers(){
+  for(var k in pppTimers){
+    if(pppTimers[k]){ clearInterval(pppTimers[k]); pppTimers[k] = null; }
+  }
+}
+
+function tabPPP(which){
+  pppClearTimers();
+  var secs = ['server','secrets','active','logs','radius'];
+  for(var i=0;i<secs.length;i++){
+    document.getElementById('sec-ppp-'+secs[i]).style.display = secs[i]===which ? '' : 'none';
+  }
+  renderSubnavPPP(which);
+  pppTabActual = which;
+  if(which==='server'){
+    cargarPppServer();
+    pppTimers.server = setInterval(cargarPppServer, 5000);
+  }
+  if(which==='secrets'){
+    loadPppSecrets();
+    pppTimers.secrets = setInterval(loadPppSecrets, 5000);
+  }
+  if(which==='active'){
+    loadPppRtCfg();
+    loadPppActive();
+    pppTimers.active = setInterval(loadPppActive, pppActiveInterval());
+  }
+  if(which==='logs') loadPppLogs();
+  if(which==='radius') cargarPppRadius();
+}
+function cargarTodoPPP(){
+  pppClearTimers();
+  cargarPppServer(); loadPppSecrets(); loadPppActive(); loadPppLogs(); cargarPppRadius();
+  if(pppTabActual==='server') pppTimers.server = setInterval(cargarPppServer, 5000);
+  else if(pppTabActual==='secrets') pppTimers.secrets = setInterval(loadPppSecrets, 5000);
+  else if(pppTabActual==='active') pppTimers.active = setInterval(loadPppActive, pppActiveInterval());
+}
+window.tabPPP = tabPPP;
+window.cargarTodoPPP = cargarTodoPPP;
+window.pppClearTimers = pppClearTimers;
+
+/* ── SERVER (de ppp-server.html) ── */
+var pppoePoll = null;
+
+function pppoeStatus(){
+  return fetch('/api/ppp/server/status').then(function(r){ return r.json(); });
+}
+
+function renderPppoe(d){
+  var badge = document.getElementById('pppoeStateBadge');
+  var btn = document.getElementById('pppoeToggleBtn');
+  var pids = document.getElementById('pppoePids');
+  if(d.running){
+    badge.textContent = '🟢 ON';
+    badge.style.background = '#14532d';
+    badge.style.color = '#4ade80';
+    btn.textContent = '⏹ Stop';
+    btn.style.background = '#dc2626';
+    btn.style.color = '#fff';
+    pids.textContent = 'PID: ' + (d.pids || []).join(', ');
+  } else {
+    badge.textContent = '🔴 OFF';
+    badge.style.background = '#450a0a';
+    badge.style.color = '#f87171';
+    btn.textContent = '▶ Start';
+    btn.style.background = '#16a34a';
+    btn.style.color = '#fff';
+    pids.textContent = '';
+  }
+}
+
+function cargarPppServer(){
+  pppoeStatus().then(renderPppoe).catch(function(e){
+    document.getElementById('pppoeStateBadge').textContent = '⚠ Error';
+    document.getElementById('pppoeMsg').textContent = 'Error: ' + e.message;
+  });
+}
+
+function togglePppoeServer(){
+  var msg = document.getElementById('pppoeMsg');
+  pppoeStatus().then(function(d){
+    if(d.running){
+      if(!confirm('¿Detener el servidor PPPoE? Se impiden nuevas conexiones.')) return;
+      return fetch('/api/ppp/server/stop', {method:'POST'}).then(function(r){ return r.json(); });
+    } else {
+      return fetch('/api/ppp/server/start', {method:'POST'}).then(function(r){ return r.json(); });
+    }
+  }).then(function(res){
+    if(res){
+      renderPppoe(res);
+      msg.innerHTML = res.running
+        ? '<span style="color:#4ade80">✅ Servidor activo</span>'
+        : '<span style="color:#f87171">Servidor detenido</span>';
+    }
+  }).catch(function(e){
+    msg.innerHTML = '<span style="color:#f87171">Error: ' + e.message + '</span>';
+  });
+}
+
+window.cargarPppServer = cargarPppServer;
+
+/* ── SECRETS (de ppp-secrets.html) ── */
+var dragData = null;
+var ordenManual = false;
+var pollTimer = null;
+
+function restartPoll(){
+  if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
+  pollTimer = setInterval(loadPppSecrets, 5000);
+}
+
+function loadPppSecrets(){
+  var container = document.getElementById('ppp-secrets-content');
+  if(!container) return;
+  Promise.all([
+    fetch('/api/ppp/secrets?_='+Date.now()).then(function(r){return r.json();}).catch(function(){return [];}),
+    fetch('/api/ppp/active?_='+Date.now()).then(function(r){return r.json();}).catch(function(){return [];})
+  ]).then(function(res){
+    var list = res[0];
+    var active = res[1];
+    if(!list || list.length===0){
+      container.innerHTML = '<div class="empty-state"><div class="empty-icon">&#x1f512;</div><div class="empty-title">Sin secrets PPP</div></div>';
+      return;
+    }
+    if(!ordenManual) list.sort(function(a,b){ return (a.id||0)-(b.id||0); });
+    var connected = {};
+    if(active && active.length) for(var i=0;i<active.length;i++){
+      var a = active[i];
+      connected[a.user] = { on: true, iface: a.interface };
+    }
+    for(var i=0;i<list.length;i++){
+      if(!list[i].enabled && connected[list[i].username]){
+        disconnectPpp(list[i].username, true);
+        delete connected[list[i].username];
+      }
+    }
+    var h = '';
+    for(var i=0;i<list.length;i++){
+      var x = list[i];
+      var st = connected[x.username];
+      // 2026-08-17: desconectados con fila roja intensa + texto blanco
+      // (alto contraste, visible bajo sol/brillo alto)
+      var conectado = st ? '<span class="badge badge-success">Conectado</span>'
+                         : '<span class="badge" style="background:#fff;color:#dc2626;font-weight:700">Desconectado</span>';
+      var rowStyle = st ? '' : ' style="background:#dc2626;color:#fff"';
+      var handleColor = st ? '#a8a29e' : '#fff';
+      h += '<tr id="row-'+i+'" data-user="'+escAttr(x.username)+'"'+rowStyle+' ondragover="dragOver(event,'+i+')" ondrop="dragDrop(event)" ondragend="dragEnd(event)">'+
+        '<td><span draggable="true" ondragstart="dragStart(event,'+i+')" style="cursor:grab;color:'+handleColor+';user-select:none" title="Arrastrar para reordenar">&#x22ef;</span></td>'+
+        '<td><span class="mono">'+(x.id ? escHtml(String(x.id)) : '<span class="text-muted">&#x2014;</span>')+'</span></td>'+
+        '<td><span style="font-weight:600">'+escHtml(x.username)+'</span></td>'+
+        '<td><span class="mono">'+(x.ip && x.ip !== '*' ? escHtml(x.ip) : '<span class="text-muted">&#x2014;</span>')+'</span></td>'+
+        '<td>'+conectado+'</td>'+
+        '<td><button class="btn-ghost btn-sm" onclick="disconnectPpp(\''+escAttr(x.username)+'\')">Desconectar</button> '+
+            '<button class="btn-ghost btn-sm" style="color:var(--clr-danger,#e74c3c)" onclick="deleteSecret(\''+escAttr(x.username)+'\')">Eliminar</button></td>'+
+      '</tr>';
+    }
+    container.innerHTML = '<div class="table-wrap"><table><thead><tr>'+
+      '<th></th><th>ID</th><th>Username</th><th>IP</th><th>Sesión</th><th></th>'+
+    '</tr></thead><tbody>'+h+'</tbody></table></div>';
+  }).catch(function(e){
+    container.innerHTML = '<div class="empty-state"><div class="empty-icon">&#x26a0;&#xfe0f;</div><div class="empty-title">Error</div><div class="empty-desc">'+e.message+'</div></div>';
+  });
+}
+
+function dragStart(ev, idx){
+  dragData = { fromIdx: idx };
+  ev.dataTransfer.effectAllowed = 'move';
+  ev.dataTransfer.setData('text/plain', idx+'');
+  ev.target.style.opacity = '0.4';
+  if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
+}
+
+function dragOver(ev, idx){
+  ev.preventDefault();
+  ev.dataTransfer.dropEffect = 'move';
+  if(!dragData || dragData.fromIdx === idx) return;
+  document.querySelectorAll('[id^="row-"]').forEach(function(r){
+    r.style.transform = '';
+    r.style.borderTop = '';
+    r.style.borderBottom = '';
+  });
+  var overRow = document.getElementById('row-'+idx);
+  if(overRow){
+    if(idx > dragData.fromIdx) overRow.style.borderTop = '2px solid #ea580c';
+    else overRow.style.borderBottom = '2px solid #ea580c';
+  }
+}
+
+function dragDrop(ev){
+  ev.preventDefault();
+  if(!dragData) return;
+  var dropTarget = ev.target.closest('[id^="row-"]');
+  if(!dropTarget){ dragEnd(ev); return; }
+  var newIdx = parseInt(dropTarget.id.replace('row-',''));
+  if(newIdx === dragData.fromIdx){ dragEnd(ev); return; }
+
+  var users = Array.from(document.querySelectorAll('#ppp-secrets-content tbody tr'))
+    .map(function(r){ return r.getAttribute('data-user'); });
+  var moved = users.splice(dragData.fromIdx, 1)[0];
+  users.splice(newIdx, 0, moved);
+
+  fetch('/api/ppp/secrets/order', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({order: users})
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(resp){
+    if(resp.ok){
+      ordenManual = true;
+      loadPppSecrets();
+    } else {
+      alert('Error: '+(resp.error||'desconocido'));
+    }
+  })
+  .catch(function(e){ alert('Error: '+e.message); });
+  dragEnd(ev);
+}
+
+function dragEnd(ev){
+  if(ev && ev.target){
+    var row = ev.target.closest('tr');
+    if(row) row.style.opacity = '';
+  }
+  document.querySelectorAll('[id^="row-"]').forEach(function(r){
+    r.style.transform = '';
+    r.style.borderTop = '';
+    r.style.borderBottom = '';
+    r.style.transition = '';
+  });
+  dragData = null;
+  if(!pollTimer) restartPoll();
+}
+
+function disconnectPpp(username, noReload){
+  fetch('/api/ppp/secrets/disconnect', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({username: username})
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if(d.ok){
+      if(!noReload) loadPppSecrets();
+    } else {
+      alert('Error: '+(d.error||JSON.stringify(d)));
+    }
+  }).catch(function(e){ alert('Error: '+e.message); });
+}
+
+function deleteSecret(username){
+  if(!confirm('Eliminar secreto '+username+'? El ID quedara libre para un cliente nuevo.')) return;
+  fetch('/api/ppp/secrets/delete', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({username: username})
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if(d.ok) loadPppSecrets();
+    else alert('Error: '+(d.error||JSON.stringify(d)));
+  }).catch(function(e){ alert('Error: '+e.message); });
+}
+
+window.disconnectPpp = disconnectPpp;
+window.deleteSecret = deleteSecret;
+window.loadPppSecrets = loadPppSecrets;
+
+/* ── ACTIVE (de ppp-active.html) ── */
+// Cadencia de la tabla en tiempo real: rt_sample_s (Hotspot > Servidor, 0 =
+// desactivado -> 10s). El backend mide con el delta entre peticiones seguidas.
+var pppRtSample = null;
+function pppActiveInterval(){
+  var s = (pppRtSample===null ? 2 : parseInt(pppRtSample));
+  if(!s) return 10000;
+  if(s < 2) s = 2;
+  return s*1000;
+}
+function loadPppRtCfg(){
+  if(pppRtSample!==null) return;
+  fetch('/api/hotspot/server').then(function(r){return r.json()}).then(function(c){
+    pppRtSample = (c && c.rt_sample_s!==undefined) ? c.rt_sample_s : 2;
+  }).catch(function(){ pppRtSample = 2; });
+}
+function loadPppActive(){
+  var container = document.getElementById('ppp-active-content');
+  if(!container) return;
+  zFetch('/api/ppp/active').then(function(list){
+    if(!list || list.length===0){
+      container.innerHTML = '<div class="empty-state"><div class="empty-icon">&#x1f6ab;</div><div class="empty-title">Sin sesiones activas</div></div>';
+      return;
+    }
+    var h = '';
+    for(var i=0;i<list.length;i++){
+      var x = list[i];
+      // Plan real (radattr del pppN) y velocidad REAL: se calcula con el delta de
+      // los contadores entre dos peticiones seguidas (tabla abierta). Sin
+      // medicion valida (primera peticion o gap > 15s) se muestra "—".
+      var plan = '↓ '+(x.plan_down||'—')+'/'+(x.plan_down_ceil||'—')+'  ↑ '+(x.plan_up||'—')+'/'+(x.plan_up_ceil||'—');
+      var real = x.rt ? ('⚡ ↓ '+x.rx_mbps+'  ↑ '+x.tx_mbps) : '—';
+      var realStyle = 'font-family:monospace;'+(x.rt && parseFloat(x.rx_mbps)>0 ? 'color:var(--accent-green,#22c55e)' : 'color:var(--clr-text-muted)');
+      h += '<tr>'+
+        '<td><span style="font-weight:600">'+escHtml(x.interface)+'</span></td>'+
+        '<td><span class="mono">'+escHtml(x.user)+'</span></td>'+
+        '<td><span class="mono">'+escHtml(x.remote_ip)+'</span></td>'+
+        '<td><span class="mono">'+escHtml(x.local_ip)+'</span></td>'+
+        '<td style="color:var(--clr-text-muted)">'+escHtml(plan)+'</td>'+
+        '<td style="'+realStyle+'">'+escHtml(real)+'</td>'+
+        '<td><button class="btn-icon-danger" onclick="disconnectPppSession(\''+escAttr(x.interface)+'\',\''+escAttr(x.user)+'\')" title="Desconectar">&#x274c;</button></td>'+
+      '</tr>';
+    }
+    container.innerHTML = '<div class="table-wrap"><table><thead><tr>'+
+      '<th>Interface</th><th>User</th><th>Remote IP</th><th>Local IP</th><th>Plan ↓/↑</th><th>Real ↓/↑ Mbps</th><th></th>'+
+    '</tr></thead><tbody>'+h+'</tbody></table></div>';
+  }).catch(function(e){
+    container.innerHTML = '<div class="empty-state"><div class="empty-icon">&#x26a0;&#xfe0f;</div><div class="empty-title">Error</div><div class="empty-desc">'+e.message+'</div></div>';
+  });
+}
+
+function disconnectPppSession(iface, user){
+  if(!confirm('Desconectar '+user+' de '+iface+'?')) return;
+  fetch('/api/ppp/secrets/disconnect', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({username: user})
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if(d.ok) loadPppActive();
+    else alert('Error: '+(d.error||JSON.stringify(d)));
+  }).catch(function(e){ alert('Error: '+e.message); });
+}
+
+window.loadPppActive = loadPppActive;
+window.disconnectPppSession = disconnectPppSession;
+
+/* ── LOGS (de ppp-logs.html) ── */
+var _pppAuthMode = false;
+function loadPppLogs(){
+  _pppAuthMode = false;
+  render('/api/ppp/logs');
+}
+function loadPppAuthLogs(){
+  _pppAuthMode = true;
+  render('/api/ppp/logs/auth');
+}
+function render(url){
+  var tbody = document.getElementById('ppp-logs-tbody');
+  tbody.innerHTML = '<tr><td colspan="2" class="page-empty">Cargando...</td></tr>';
+  fetch(url).then(function(r){return r.json();}).then(function(list){
+    if(!list||!list.length){
+      tbody.innerHTML = '<tr><td colspan="2" class="page-empty">Sin logs</td></tr>';
+      return;
+    }
+    /* estilo unificado con System -> Logs sistema (2026-09-25): tabla Hora | Mensaje */
+    zTable.render('ppp-logs-tbody', list, function(x){
+      var p = window.logSplit(x.line || '');
+      var isErr = /reject|failed|timeout|error/i.test(x.line||'');
+      return '<tr>'+
+        '<td style="padding:0.35rem 0.75rem;font-family:monospace;font-size:0.72rem;white-space:nowrap;color:var(--clr-text-muted)">'+escHtml(p[0]||'—')+'</td>'+
+        '<td style="padding:0.35rem 0.75rem;font-family:monospace;font-size:0.75rem;word-break:break-all;color:'+(isErr?'var(--danger,#e74c3c)':'var(--clr-text)')+'">'+escHtml(p[1])+'</td>'+
+      '</tr>';
+    });
+  }).catch(function(e){
+    tbody.innerHTML = '<tr><td colspan="2" class="page-empty" style="color:red">Error: '+escHtml(e.message)+'</td></tr>';
+  });
+}
+
+window.loadPppLogs = loadPppLogs;
+window.loadPppAuthLogs = loadPppAuthLogs;
+
+/* ── RADIUS AUTH (de ppp-radius.html) ── */
+function cargarPppRadius(){
+  cargarPppRadiusConfig();
+  cargarPppRadiusStatus();
+}
+
+function cargarPppRadiusConfig(){
+  fetch('/api/ppp/radius').then(function(r){ return r.json(); }).then(function(d){
+    var cfg = d.config || {};
+    document.getElementById('pr-enabled').value = cfg.enabled ? 'true' : 'false';
+    document.getElementById('pr-nasid').value = cfg.nas_identifier || '';
+    document.getElementById('pr-nasip').value = cfg.nas_ip || '192.168.20.1';
+    document.getElementById('pr-fallback').value = cfg.fallback_local ? 'true' : 'false';
+    document.getElementById('pr-acct').value = cfg.accounting ? 'true' : 'false';
+    document.getElementById('pr-pool-start').value = cfg.pool_start || '192.168.20.2';
+    document.getElementById('pr-pool-end').value = cfg.pool_end || '192.168.20.200';
+    document.getElementById('pr-dns1').value = cfg.dns1 || '192.168.20.1';
+    document.getElementById('pr-dns2').value = cfg.dns2 || '8.8.8.8';
+
+    var sel = document.getElementById('pr-server');
+    var servers = d.servers || [];
+    var opts = '<option value="">-- seleccionar --</option>';
+    for(var i=0;i<servers.length;i++){
+      var s = servers[i];
+      var selAttr = (s.name === cfg.server_name) ? ' selected' : '';
+      opts += '<option value="'+escAttr(s.name)+'"'+selAttr+'>'+escHtml(s.name)+' ('+escHtml(s.ip)+':'+s.authPort+')</option>';
+    }
+    sel.innerHTML = opts;
+
+    var badge = document.getElementById('pppRadiusBadge');
+    badge.className = 'badge ' + (cfg.enabled ? 'badge-success' : 'badge-secondary');
+    badge.textContent = cfg.enabled ? '● RADIUS activo' : '○ RADIUS desactivado';
+
+    var warn = document.getElementById('pppRadiusWarn');
+    if(cfg.enabled){
+      warn.innerHTML = '⚠️ Con RADIUS activo, la pestaña "Secrets" deja de usarse para autenticar (chap-secrets se ignora si fallback=No). Los usuarios se gestionan en el servidor RADIUS externo.';
+    } else {
+      warn.innerHTML = '';
+    }
+  }).catch(function(e){
+    document.getElementById('pppRadiusMsg').textContent = 'Error cargando config: '+e.message;
+  });
+}
+
+function cargarPppRadiusStatus(){
+  fetch('/api/ppp/radius/status').then(function(r){ return r.json(); }).then(function(d){
+    var h = '';
+    h += '— pppoe-server-options —\n' + (d.pppoe_options || '(vacío)');
+    h += '\n\n— radiusclient.conf —\n' + (d.radiusclient_conf || '(vacío)');
+    h += '\n\n— radiusclient/servers —\n' + (d.radiusclient_servers || '(vacío)');
+    document.getElementById('pppRadiusStatus').textContent = h;
+  }).catch(function(e){
+    document.getElementById('pppRadiusStatus').textContent = 'Error: '+e.message;
+  });
+}
+
+function pppRadiusSave(restart){
+  var data = {
+    enabled: document.getElementById('pr-enabled').value === 'true',
+    server_name: document.getElementById('pr-server').value,
+    nas_identifier: document.getElementById('pr-nasid').value.trim(),
+    nas_ip: document.getElementById('pr-nasip').value.trim(),
+    fallback_local: document.getElementById('pr-fallback').value === 'true',
+    accounting: document.getElementById('pr-acct').value === 'true',
+    pool_start: document.getElementById('pr-pool-start').value.trim(),
+    pool_end: document.getElementById('pr-pool-end').value.trim(),
+    dns1: document.getElementById('pr-dns1').value.trim(),
+    dns2: document.getElementById('pr-dns2').value.trim()
+  };
+  if(!data.server_name){
+    alert('Selecciona un servidor RADIUS');
+    return;
+  }
+  if(restart){
+    if(!confirm('⚠️ Esto reiniciará el servidor PPPoE y desconectará TODAS las sesiones PPP activas. ¿Continuar?')) return;
+  }
+  var msg = document.getElementById('pppRadiusMsg');
+  msg.textContent = 'Guardando...';
+  fetch('/api/ppp/radius', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(data)
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if(!d.ok){ msg.textContent = 'Error: '+(d.error||JSON.stringify(d)); return; }
+    return fetch('/api/ppp/radius/apply', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({restart: restart})
+    }).then(function(r){ return r.json(); });
+  }).then(function(d){
+    if(!d) return;
+    if(!d.ok){ msg.textContent = 'Error apply: '+(d.error||JSON.stringify(d)); return; }
+    msg.textContent = restart
+      ? '✅ Aplicado y PPPoE reiniciado ('+(d.active_before||0)+' sesiones activas antes).'
+      : '✅ Config guardada y archivos regenerados. Reinicia PPPoE cuando quieras (botón rojo).';
+    cargarPppRadiusStatus();
+    cargarPppRadiusConfig();
+  }).catch(function(e){
+    msg.textContent = 'Error: '+e.message;
+  });
+}
+
+window.cargarPppRadius = cargarPppRadius;
+window.pppRadiusSave = pppRadiusSave;
+
+tabPPP('server');
+</script>

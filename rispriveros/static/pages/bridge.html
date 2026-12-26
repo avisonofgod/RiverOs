@@ -1,0 +1,454 @@
+<div class="page-header">
+  <h3 class="page-title">🔗 Bridge</h3>
+  <div style="display:flex;gap:0.5rem">
+    <button class="btn-primary" onclick="cargarTodoBridge()">⟳ Refrescar</button>
+  </div>
+</div>
+
+<!-- TABS: solo en navbar inferior (subnav) — sin fila interna -->
+
+<!-- SECCION BRIDGES -->
+<div id="sec-bridges" class="bridge-sec">
+  <div style="display:flex;gap:0.5rem;padding:8px 0">
+    <button class="btn-primary" onclick="showAddBridge()">+ Nuevo Bridge</button>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <tr>
+      <th>#</th><th>Name</th><th>MAC</th><th>MTU</th><th>STP</th><th>Priority</th><th>Ageing</th><th>Ports</th><th></th>
+    </tr>
+    <tbody id="bridges-tbody"><tr><td colspan="9" class="page-empty">Cargando...</td></tr></tbody>
+  </table>
+  </div>
+</div>
+
+<!-- SECCION PORTS -->
+<div id="sec-ports" class="bridge-sec" style="display:none">
+  <div style="display:flex;gap:0.5rem;padding:8px 0">
+    <button class="btn-primary" onclick="mostrarAddPort()">+ Agregar Puerto</button>
+  </div>
+  <div class="bridge-ports-table-wrap">
+    <div id="bridgePortsContainer" class="page-content"><div class="page-empty">Cargando...</div></div>
+  </div>
+</div>
+
+<!-- SECCION VLANS -->
+<div id="sec-vlans" class="bridge-sec" style="display:none">
+  <div style="display:flex;gap:0.5rem;padding:8px 0">
+    <button class="btn-primary" onclick="mostrarAddVlan()">+ Agregar VLAN</button>
+  </div>
+  <div id="bv-content" class="page-content"><div class="loading">Cargando...</div></div>
+</div>
+
+<!-- MODAL VLANs del puerto -->
+<div id="bridgePortsVlanModal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closePortVlanModal()">
+  <div class="modal-box modal-md" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3 id="bridgePortsModalTitle">VLANs del Puerto</h3>
+      <button class="modal-close" onclick="closePortVlanModal()">✕</button>
+    </div>
+    <div id="bridgePortsModalBody" class="modal-body" style="padding:16px"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closePortVlanModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarBridgePortVlans()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<style>
+.port-tag {
+  display:inline-block; background:#1e293b; color:#e2e8f0;
+  padding:2px 8px; border-radius:4px; font-size:0.8rem;
+  margin:2px 4px 2px 0; cursor:pointer;
+  border:1px solid transparent;
+}
+.port-tag:hover{ border-color:#3b82f6; }
+.bridge-ports-table-wrap { padding:12px; }
+.bridge-ports-table { width:100%; border-collapse:collapse; }
+.bridge-ports-table th { text-align:left; font-weight:600; color:var(--clr-text-muted); padding:10px 12px; border-bottom:1px solid var(--clr-border-strong); }
+.bridge-ports-table td { padding:8px 12px; border-bottom:1px solid var(--clr-border-weak); vertical-align:middle; }
+.bridge-ports-table tr:hover td { background:var(--clr-hover); }
+.badge-tagged { color:var(--clr-text-muted); padding:1px 8px; border-radius:10px; font-size:0.75rem; margin:1px; display:inline-block; border:1px solid var(--clr-border-strong); }
+.badge-untagged { background:var(--accent-blue); color:#fff; padding:1px 8px; border-radius:10px; font-size:0.75rem; margin:1px; display:inline-block; }
+.badge-pvid { background:#f59e0b; color:#1e293b; padding:1px 8px; border-radius:10px; font-size:0.75rem; margin:1px; display:inline-block; }
+.vlan-checkbox-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px; }
+.vlan-checkbox-item { display:flex; align-items:center; gap:6px; padding:6px 8px; background:#0f172a; border-radius:6px; font-size:0.85rem; }
+.vlan-checkbox-item input[type="radio"] { margin:0; }
+.vlan-checkbox-item select { margin-left:auto; font-size:0.75rem; padding:2px 4px; background:#1e293b; color:#e2e8f0; border:1px solid #334155; border-radius:4px; }
+</style>
+
+<script>
+// FUSION 2026-08-15: /bridge/list + /bridge/ports + /bridge/vlans -> /bridge
+// NAVBAR INFERIOR (subnav): botones con los NOMBRES de tab (Bridges/Ports/VLANs)
+// — al hacer clic cambian el tab activo de esta pagina fusionada.
+var BRIDGE_TABS = [
+  {key:'bridges', label:'Bridges'},
+  {key:'ports',   label:'Ports'},
+  {key:'vlans',   label:'VLANs'}
+];
+function renderSubnavBridge(which){
+  renderSubnavTabs(BRIDGE_TABS, which, 'tabBridge');
+}
+window.renderSubnavBridge = renderSubnavBridge;
+
+function tabBridge(which){
+  document.getElementById('sec-bridges').style.display = which==='bridges' ? '' : 'none';
+  document.getElementById('sec-ports').style.display = which==='ports' ? '' : 'none';
+  document.getElementById('sec-vlans').style.display = which==='vlans' ? '' : 'none';
+  // El resaltado del tab activo lo hace renderSubnavBridge (.sn-tab-active)
+  renderSubnavBridge(which);
+  if(which==='bridges') cargarBridges();
+  if(which==='ports') cargarBridgePorts();
+  if(which==='vlans') cargarBridgeVlans();
+}
+function cargarTodoBridge(){ cargarBridges(); cargarBridgePorts(); cargarBridgeVlans(); }
+window.tabBridge = tabBridge;
+window.cargarTodoBridge = cargarTodoBridge;
+
+/* ── SECCION BRIDGES (de bridge-list.html) ── */
+var bridgeFormHtml = function(){
+  return zUI.grid(2,
+    zUI.input('br-name', 'Nombre', 'ej: bridge1')+
+    '<div class="field"><label class="field-label">Puertos</label><select id="br-ports" multiple class="zinput" style="height:120px">'+
+    '</select><div class="field-hint">Ctrl+click para multi-seleccion</div></div>'
+  );
+};
+
+function loadInterfacesForSelect(){
+  fetch('/api/interfaces').then(function(r){return r.json();}).then(function(d){
+    var sel = document.querySelector('#br-ports');
+    if(!sel) return;
+    var opts = [];
+    for(var i=0;i<d.length;i++){
+      var ifname = d[i].name || d[i].ifname || '';
+      if(!ifname) continue;
+      if(ifname.indexOf('.')>=0) continue;
+      if(ifname.indexOf('bridge')>=0) continue;
+      opts.push([ifname, ifname]);
+    }
+    sel.innerHTML = opts.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>';}).join('');
+  }).catch(function(){});
+}
+
+function cargarBridges(){
+  var tbody = document.getElementById('bridges-tbody');
+  if(!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="9" class="page-empty">Cargando...</td></tr>';
+  fetchT('/api/bridges').then(function(r){return r.json();}).then(function(d){
+    if(!d||!d.length){ tbody.innerHTML = '<tr><td colspan="9" class="page-empty">Sin bridges</td></tr>'; return; }
+    var h = '';
+    for(var i=0;i<d.length;i++){
+      var x = d[i];
+      var mac = x.mac || '-';
+      var stp = x.stp ? '<span class="badge badge-up">ON</span>' : '<span class="badge badge-down">OFF</span>';
+      var portsHtml = '';
+      for(var j=0;j<(x.ports||[]).length;j++){
+        var p = x.ports[j];
+        portsHtml += '<span class="port-tag">'+escHtml(p.iface)+' <small>('+(p.state==='up'?'🟢':'🔴')+')</small></span>';
+      }
+      if(!portsHtml) portsHtml = '<span class="muted">—</span>';
+      h += '<tr>' +
+        '<td class="mono muted">'+(i+1)+'</td>' +
+        '<td class="mono accent" style="font-weight:600">'+escHtml(x.name)+'</td>' +
+        '<td class="mono small">'+mac+'</td>' +
+        '<td class="mono">'+x.mtu+'</td>' +
+        '<td>'+stp+'</td>' +
+        '<td class="mono">'+x.priority+'</td>' +
+        '<td class="mono">'+x.ageing+'s</td>' +
+        '<td>'+portsHtml+'</td>' +
+        '<td><button class="btn-ghost btn-sm" onclick="deleteBridge(\''+escHtml(x.name)+'\')">🗑️</button></td>' +
+      '</tr>';
+    }
+    tbody.innerHTML = h;
+  }).catch(function(e){
+    tbody.innerHTML = '<tr><td colspan="9" class="page-empty" style="color:red">Error: '+escHtml(e.message)+'</td></tr>';
+  });
+}
+
+function showAddBridge(){
+  zModal.show('add-bridge-modal', '🆕 New Bridge', bridgeFormHtml(), 'Añadir', saveBridge, {size:'lg', cols:2});
+  setTimeout(loadInterfacesForSelect, 100);
+}
+
+function saveBridge(){
+  var name = document.getElementById('br-name').value.trim();
+  var sel = document.getElementById('br-ports');
+  var ports = [];
+  for(var i=0;i<sel.options.length;i++){
+    if(sel.options[i].selected) ports.push(sel.options[i].value);
+  }
+  if(!name){ alert('Nombre requerido'); return; }
+  if(!ports.length){ alert('Selecciona al menos un puerto'); return; }
+  fetch('/api/bridges', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:name, ports:ports})})
+  .then(function(r){return r.json();})
+  .then(function(d){
+    if(d.ok){ zModal.close('add-bridge-modal'); cargarBridges(); }
+    else alert('Error: '+(d.error||JSON.stringify(d)));
+  })
+  .catch(function(e){alert('Error: '+e.message);});
+}
+
+function deleteBridge(name){
+  if(!confirm('¿Eliminar bridge '+name+'?')) return;
+  if(name==='bridgeLan'||name==='br0'){ alert('No se puede eliminar el bridge principal'); return; }
+  fetch('/api/bridges/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:name})})
+  .then(function(r){return r.json();})
+  .then(function(d){
+    if(d.ok) cargarBridges();
+    else alert('Error: '+(d.error||JSON.stringify(d)));
+  })
+  .catch(function(e){alert('Error: '+e.message);});
+}
+
+window.cargarBridges = cargarBridges;
+window.showAddBridge = showAddBridge;
+window.saveBridge = saveBridge;
+window.deleteBridge = deleteBridge;
+
+/* ── SECCION PORTS (de bridge-ports.html) ── */
+var bridgePortsEditPort = null;
+var bridgePortsVlanData = null;
+var bridgePortsAllVids = [];
+
+function cargarBridgePorts(){
+  Promise.all([
+    fetchT('/api/bridges').then(function(r){return r.json();}),
+    fetchT('/api/bridge/ports').then(function(r){return r.json();})
+  ]).then(function(results){
+    var bridges = results[0] || [];
+    var data = results[1] || [];
+    var container = document.getElementById('bridgePortsContainer');
+    if(!container) return;
+    if(!data || !data.length){
+      container.innerHTML = '<div class="page-empty">Sin puertos en bridges</div>';
+      return;
+    }
+    var portToBridge = {};
+    var bridgeNames = {};
+    for(var i=0;i<bridges.length;i++){
+      var b = bridges[i];
+      bridgeNames[b.name] = true;
+      var ports = b.ports || [];
+      for(var j=0;j<ports.length;j++){
+        portToBridge[ports[j].iface] = b.name;
+      }
+    }
+    var filtered = data.filter(function(p){
+      if(p.port.indexOf('BridgeLan')>=0) return false;
+      if(bridgeNames[p.port]) return false;
+      return true;
+    });
+    if(!filtered.length) filtered = data.filter(function(p){ return !bridgeNames[p.port]; });
+    bridgePortsVlanData = filtered;
+    var allVids = {};
+    for(var i=0;i<filtered.length;i++){
+      var vlans = filtered[i].vlans||[];
+      for(var j=0;j<vlans.length;j++){
+        allVids[parseInt(vlans[j].vid)] = true;
+      }
+    }
+    bridgePortsAllVids = Object.keys(allVids).sort(function(a,b){return a-b;});
+    renderBridgePortsTable(filtered, portToBridge);
+  }).catch(function(e){
+    document.getElementById('bridgePortsContainer').innerHTML = '<div class="page-empty" style="color:red">Error: '+escHtml(e.message)+'</div>';
+  });
+}
+
+function renderBridgePortsTable(ports, portToBridge){
+  if(!ports || !ports.length){
+    document.getElementById('bridgePortsContainer').innerHTML = '<div class="page-empty">Sin puertos</div>';
+    return;
+  }
+  var h = '<table class="bridge-ports-table"><tr><th>Bridge</th><th>Puerto</th><th>VLANs</th><th></th></tr>';
+  for(var i=0;i<ports.length;i++){
+    var p = ports[i];
+    var bridgeName = (portToBridge && portToBridge[p.port]) || '—';
+    var vlans = (p.vlans||[]).sort(function(a,b){return parseInt(a.vid)-parseInt(b.vid);});
+    var badges = '';
+    for(var j=0;j<vlans.length;j++){
+      var v = vlans[j];
+      var cls = v.untagged ? 'badge-untagged' : 'badge-tagged';
+      var pvid = v.pvid ? ' <span class="badge-pvid">PVID</span>' : '';
+      badges += '<span class="'+cls+'">VLAN '+v.vid+pvid+'</span> ';
+    }
+    if(!badges) badges = '<span class="muted">—</span>';
+    h += '<tr><td><strong>'+escHtml(bridgeName)+'</strong></td><td><strong>'+escHtml(p.port)+'</strong></td><td>'+badges+'</td>'+
+      '<td><button class="btn-ghost btn-sm" onclick="editarBridgePort(\''+escHtml(p.port)+'\')">⚙️</button></td></tr>';
+  }
+  h += '</table>';
+  document.getElementById('bridgePortsContainer').innerHTML = h;
+}
+
+function editarBridgePort(port){
+  bridgePortsEditPort = port;
+  var portData = null;
+  for(var i=0;i<bridgePortsVlanData.length;i++){
+    if(bridgePortsVlanData[i].port === port){ portData = bridgePortsVlanData[i]; break; }
+  }
+  if(!portData) return;
+  document.getElementById('bridgePortsModalTitle').textContent = 'VLANs — '+port;
+  var vlansMap = {};
+  for(var j=0;j<(portData.vlans||[]).length;j++){
+    var v = portData.vlans[j];
+    vlansMap[parseInt(v.vid)] = {tagged: v.tagged||false, untagged: v.untagged||false, pvid: v.pvid||false};
+  }
+  var h = '<div class="vlan-checkbox-grid">';
+  for(var k=0;k<bridgePortsAllVids.length;k++){
+    var vid = bridgePortsAllVids[k];
+    var vstate = vlansMap[vid] || {tagged:false, untagged:false, pvid:false};
+    var sel = vstate.untagged ? 'untagged' : (vstate.pvid ? 'pvid' : 'tagged');
+    h += '<div class="vlan-checkbox-item">'+
+      '<span>VLAN '+vid+'</span>'+
+      '<select id="vlan_sel_'+vid+'" onchange="bridgePortVlanChange('+vid+',this.value)">'+
+        '<option value="tagged"'+(sel==='tagged'?' selected':'')+'>Tagged</option>'+
+        '<option value="untagged"'+(sel==='untagged'?' selected':'')+'>Untagged</option>'+
+        '<option value="pvid"'+(sel==='pvid'?' selected':'')+'>PVID</option>'+
+        '<option value="none"'+(sel==='none'?' selected':'')+'>Sin VLAN</option>'+
+      '</select></div>';
+  }
+  h += '</div>';
+  document.getElementById('bridgePortsModalBody').innerHTML = h;
+  document.getElementById('bridgePortsVlanModal').style.display = 'flex';
+}
+
+function bridgePortVlanChange(vid, val){ /* placeholder */ }
+
+function guardarBridgePortVlans(){
+  if(!bridgePortsEditPort) return;
+  var vlansArr = [];
+  for(var k=0;k<bridgePortsAllVids.length;k++){
+    var vid = bridgePortsAllVids[k];
+    var sel = document.getElementById('vlan_sel_'+vid);
+    if(!sel) continue;
+    var val = sel.value;
+    if(val==='none') continue;
+    vlansArr.push({vid: parseInt(vid), tagged: val==='tagged', untagged: val==='untagged', pvid: val==='pvid'});
+  }
+  fetch('/api/bridge/ports/configure', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({port: bridgePortsEditPort, vlans: vlansArr})
+  }).then(function(r){return r.json();}).then(function(data){
+    if(data.success){ closePortVlanModal(); cargarBridgePorts(); }
+    else alert('Error: '+(data.error||'desconocido'));
+  }).catch(function(e){ alert('Error: '+e.message); });
+}
+
+function closePortVlanModal(){
+  document.getElementById('bridgePortsVlanModal').style.display = 'none';
+}
+
+function mostrarAddPort(){
+  fetch('/api/bridges').then(function(r){return r.json();}).then(function(bridges){
+    var bridgeOpts = '<option value="">— Seleccionar bridge —</option>';
+    for(var i=0;i<bridges.length;i++) bridgeOpts += '<option value="'+escHtml(bridges[i].name)+'">'+escHtml(bridges[i].name)+'</option>';
+    fetch('/api/interfaces').then(function(r){return r.json();}).then(function(ifaces){
+      var portOpts = '<option value="">— Seleccionar interfaz —</option>';
+      for(var i=0;i<ifaces.length;i++){
+        var n = ifaces[i].name || ifaces[i].ifname || '';
+        if(!n || n.indexOf('bridge')>=0 || n.indexOf('.')>=0 || n.indexOf('ppp')>=0 || n.indexOf('wg')>=0) continue;
+        portOpts += '<option value="'+escHtml(n)+'">'+escHtml(n)+'</option>';
+      }
+      var html = '<div class="form-group"><label class="form-label">Bridge</label><select id="addport-bridge" class="form-input">'+bridgeOpts+'</select></div>'+
+        '<div class="form-group"><label class="form-label">Puerto</label><select id="addport-port" class="form-input">'+portOpts+'</select></div>';
+      zModal.show('add-port-modal', '➕ Add Port to Bridge', html, 'Agregar', function(){
+        var bridge = document.getElementById('addport-bridge').value;
+        var port = document.getElementById('addport-port').value;
+        if(!bridge || !port){ alert('Selecciona bridge y puerto'); return; }
+        fetch('/api/bridge/ports/add', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({bridge:bridge, port:port})})
+        .then(function(r){return r.json();})
+        .then(function(d){
+          if(d.ok){ zModal.close('add-port-modal'); cargarBridgePorts(); }
+          else alert('Error: '+(d.error||'desconocido'));
+        }).catch(function(e){alert('Error: '+e.message);});
+      }, {size:'md', cols:1});
+    }).catch(function(){alert('Error cargando interfaces');});
+  }).catch(function(){alert('Error cargando bridges');});
+}
+
+window.cargarBridgePorts = cargarBridgePorts;
+window.closePortVlanModal = closePortVlanModal;
+window.editarBridgePort = editarBridgePort;
+window.mostrarAddPort = mostrarAddPort;
+window.guardarBridgePortVlans = guardarBridgePortVlans;
+
+/* ── SECCION VLANS (de bridge-vlans.html) ── */
+function cargarBridgeVlans(){
+  var c = document.getElementById('bv-content');
+  if(!c) return;
+  c.innerHTML = '<div class="loading">Cargando...</div>';
+  Promise.all([
+    fetchT('/api/bridges').then(function(r){ return r.json(); }),
+    fetchT('/api/vlans').then(function(r){ return r.json(); })
+  ]).then(function(results){
+    var bridges = results[0] || [];
+    var allVlans = results[1] || [];
+    var vlanList = Array.isArray(allVlans) && Array.isArray(allVlans[0]) ? allVlans[0] : (Array.isArray(allVlans) ? allVlans : []);
+    var bridgeNames = {};
+    for(var i=0;i<bridges.length;i++){ bridgeNames[bridges[i].name] = true; }
+    var bv = vlanList.filter(function(v){ return v.vlan_id && v.parent && bridgeNames[v.parent]; });
+    if(!bv.length){
+      c.innerHTML = '<div class="empty-state"><div class="empty-icon">🔗</div><div class="empty-title">Sin VLANs en bridges</div><div class="empty-desc">Crea un bridge desde Bridge > List, luego agrega VLANs aquí</div></div>';
+      return;
+    }
+    var h = '<div class="table-wrap"><table><thead><tr><th>Interfaz</th><th>Parent</th><th>VLAN ID</th><th>IP</th><th></th></tr></thead><tbody>';
+    for(var i=0;i<bv.length;i++){
+      var v = bv[i];
+      h += '<tr>'+
+        '<td style="font-weight:600;font-family:monospace">'+escHtml(v.name||v.interface||'')+'</td>'+
+        '<td style="font-family:monospace">'+escHtml(v.parent||'')+'</td>'+
+        '<td style="font-family:monospace;color:var(--accent-cyan)">'+(v.vlan_id||v.vid||'')+'</td>'+
+        '<td style="font-family:monospace">'+escHtml(v.ip||v.address||'—')+'</td>'+
+        '<td><button class="btn-ghost btn-sm" onclick="eliminarBridgeVlan(\''+escHtml(v.name||v.interface)+'\')" title="Eliminar" style="color:var(--accent-red)">✕</button></td>'+
+      '</tr>';
+    }
+    h += '</tbody></table></div>';
+    c.innerHTML = h;
+  }).catch(function(e){
+    c.innerHTML = '<div class="empty-state" style="color:var(--accent-red)">Error: '+e.message+'</div>';
+  });
+}
+
+function mostrarAddVlan(){
+  fetch('/api/bridges').then(function(r){ return r.json(); }).then(function(bridges){
+    if(!bridges || !bridges.length){ alert('Crea un bridge primero desde Bridge > List'); return; }
+    var opts = '<option value="">— Bridge —</option>';
+    for(var i=0;i<bridges.length;i++) opts += '<option value="'+escHtml(bridges[i].name)+'">'+escHtml(bridges[i].name)+'</option>';
+    var html = '<div class="form-group"><label class="form-label">Bridge</label><select id="bv-parent" class="form-input">'+opts+'</select></div>'+
+      '<div class="form-group"><label class="form-label">VLAN ID</label><input id="bv-vid" class="form-input" type="number" min="1" max="4094" placeholder="100" style="font-family:monospace"></div>'+
+      '<div class="form-group"><label class="form-label">IP Address (opcional)</label><input id="bv-ip" class="form-input" placeholder="192.168.100.1/24" style="font-family:monospace"></div>';
+    zModal.show('add-bv-modal', '➕ VLAN en Bridge', html, 'Crear', function(){
+      var parent = document.getElementById('bv-parent').value;
+      var vid = parseInt(document.getElementById('bv-vid').value);
+      var ip = document.getElementById('bv-ip').value.trim();
+      if(!parent || !vid){ alert('Bridge y VLAN ID requeridos'); return; }
+      // FIX 2026-08-20: payload al esquema real del backend (VlanCreate:
+      // vlan_id, parent, native) — antes mandaba interface/vid/ip (viejos).
+      var body = {vlan_id: vid, parent: parent, native: false};
+      if(ip) body.ip = ip;
+      fetch('/api/vlans', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if(d.ok || d.success || d.name){ zModal.close('add-bv-modal'); cargarBridgeVlans(); }
+        else alert('Error: '+(d.error||JSON.stringify(d)));
+      }).catch(function(e){ alert('Error: '+e.message); });
+    }, {size:'md', cols:1});
+  }).catch(function(){ alert('Error cargando bridges'); });
+}
+
+function eliminarBridgeVlan(name){
+  if(!confirm('Eliminar VLAN '+name+'?')) return;
+  fetch('/api/vlans/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:name})})
+  .then(function(r){ return r.json(); })
+  .then(function(d){
+    if(d.ok || d.success) cargarBridgeVlans();
+    else alert('Error: '+(d.error||JSON.stringify(d)));
+  }).catch(function(e){ alert('Error: '+e.message); });
+}
+
+window.cargarBridgeVlans = cargarBridgeVlans;
+window.mostrarAddVlan = mostrarAddVlan;
+window.eliminarBridgeVlan = eliminarBridgeVlan;
+
+tabBridge('bridges');
+</script>
