@@ -151,13 +151,36 @@ Reconstruido con el contrato de `ARBOL.md` (OpenWrt
 6bad5f205030b2c2636491f4eaf36c22f14a5d9b + parche mt7621.mk `-kmod-usb3` +
 `core/scripts/build-kernel.sh`):
 
-- initramfs-kernel.bin 4 201 820 B sha256
-  `0ad666f7400ca5caa360954336d42d7b8d1622b4c7f016d09900a85c226f498c`
-- squashfs-sysupgrade.bin 4 719 220 B sha256
-  `0c3d59103a934189f81636ae34b79249607ead8bac73242c7446833e64645948`
-- PASS gate: entry=0x80b71000, dtb=1, size=4 201 820 < 6 987 776.
-- No es bit-identico al 6c8492de (+1600 B); el contenido de /kernel se
+- 1er rebuild (kernel.config SIN squashfs):
+  initramfs 4 201 820 B sha `0ad666f7…f498c`, sysupgrade 4 719 220 B sha
+  `0c3d5910…5948`. **NO arranca de NAND** (ver sec. 6b).
+- 2do rebuild (kernel.config CON `CONFIG_SQUASHFS=y` + `CONFIG_JFFS2_FS=y`):
+  - initramfs-kernel.bin 4 270 252 B sha256
+    `a363915378051779b735741e96927094b976242260f6d355ad5052185f490e40`
+  - squashfs-sysupgrade.bin 4 457 076 B sha256
+    `349034868fdc2d253e5a0ed0ed5474c4eea315ad7318c75acae8cb6b713bd6a6`
+  - layout: 46 bloques de kernel yaffs + 23 de squashfs = 69 bloques
+    (`hsqs` en 46*64K); kernel part sha256
+    `de399643bc8d6474dd23006b0c4553419b388cf24e3d9a2008ec2a6d08618830`
+  - PASS gate: entry=0x80b71000, dtb=1, size=4 270 252 < 6 987 776.
+  - **Verificado arrancando de NAND**: ping 192.168.88.3 (wan/ether1) 3/3,
+    0.27 ms, sin BOOTP nuevo (no netboot) tras el reboot.
+- Ninguno de los dos es bit-identico al 6c8492de; el contenido de /kernel se
   extrae del yaffs y su entry es 0x80b71000 (verificado con yafut).
+
+## 6b. POR QUE no arrancaba de NAND el primer rebuild
+
+`core/perfiles/v33/kernel.config` traia `# CONFIG_SQUASHFS is not set` y
+`# CONFIG_JFFS2_FS is not set` (perfil "minimo"). Ese kernel solo sirve
+para initramfs en RAM: al arrancar de flash no puede montar el squashfs
+(raiz) ni el overlay jffs2 -> panic inmediato sin mensaje (no hay UART) y
+el equipo solo cicla (link UP ~10 s, 0 ARP, 0 DHCP).
+Sintoma inequivoco: el MISMO bin arranca por netboot (RAM) y no arranca
+escrito en NAND, mientras OpenWrt 22.03.3 (kernel con squashfs) si arranca
+de NAND con el mismo metodo de escritura.
+Fix: `CONFIG_SQUASHFS=y` y `CONFIG_JFFS2_FS=y` en el kernel.config del
+perfil; rebuild; reflashear (sec. 3). Comprobar en el build:
+`grep -E '^CONFIG_(SQUASHFS|JFFS2_FS)=y' build_dir/.../linux-6.12.94/.config`.
 
 ## 7. Ruta minimal -> completo
 
