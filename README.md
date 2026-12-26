@@ -30,10 +30,10 @@ docs/archive/   OBSOLETO: KERNELDESDE0 (sesiones E1/E2 con rootfs propio,
 ## Imagen v33 (vigente, 2026-12-25)
 
 Bins versionados en `core/perfiles/v33/bin/` (ver `bin/SHA256`, `bin/BUILD.json`):
-- `riveros-6.12.94-v33-initramfs-kernel.bin` 4 308 188 B sha256
-  `710960a9…f734` — netboot/RAM (entry 0x80b71000, dtb=1)
+- `riveros-6.12.94-v33-initramfs-kernel.bin` 4 307 868 B sha256
+  `56c5dd8b…7797` — netboot/RAM (entry 0x80b71000, dtb=1)
 - `riveros-6.12.94-v33-squashfs-sysupgrade.bin` 4 522 612 B sha256
-  `6c46035d…685f` — PLAIN v6 (RouterBOOT 6.47.10; NUNCA `-v7`), 47 bloques
+  `5b87ffbc…0157` — PLAIN v6 (RouterBOOT 6.47.10; NUNCA `-v7`), 47 bloques
   kernel yaffs + 23 de squashfs = 70
 
 Arranca **de NAND** y por **netboot**. Requisitos del kernel

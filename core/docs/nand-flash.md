@@ -211,16 +211,20 @@ Estado verificado (cable en ether1 = wan):
   el ssh entra tambien por wan, sin cambiar el cable a la LAN.
 - `rename-ports` tenia el guard invertido (renombraba cuando la UCI usa
   wan/lan2-5): corregido; ahora cancela con la UCI actual.
-- bin v33 actual: initramfs 4 308 188 B sha `710960a9…f734`;
-  sysupgrade 4 522 612 B sha `6c46035d…685f`, 47 bloques kernel
-  (sha `8fc32908…1ba2`) + 23 squashfs = 70 bloques.
+- bin v33 actual: initramfs 4 307 868 B sha `56c5dd8b…7797`;
+  sysupgrade 4 522 612 B sha `5b87ffbc…0157`, 47 bloques kernel
+  (sha `91134def…919d`) + 23 squashfs = 70 bloques.
+- Al reflashear el firmware con dd, en el PRIMER boot `mount_root` rehace
+  rootfs_data (`jffs2 not ready yet, using temporary tmpfs overlay`) y tarda
+  ~95 s en formatear; luego `switching to jffs2 overlay`. NO es fallo: esperar.
+  El 2o boot ya monta jffs2 en ~9 s. `sync; reboot` antes de flashear.
 
 ## 7. Ruta minimal -> completo
 
 1. `dhcp-boot=riveros-6.12.94-initramfs-kernel.bin` + push de reset ->
    RiverOS minimo en RAM (ssh 192.168.88.3 con cable en ether1, o
    192.168.10.1 con cable en ether2).
-2. Subir `*-squashfs-sysupgrade.bin` y escribirlo en firmware (dd, sec. 3)
+2. Subir `*-squashfs-sysupgrade.bin` (ssh + `cat >`, dropbear sin scp) y escribirlo en firmware (dd, sec. 3)
    o `sysupgrade -n` si hay ubus/procd.
 3. Reboot -> el completo queda en flash (squashfs + rootfs_data jffs2).
 4. Con RiverOS en NAND, cada version nueva se instala con `sysupgrade -n`

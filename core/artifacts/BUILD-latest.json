@@ -1,12 +1,15 @@
 {
-  "version": "710960a9",
-  "fecha": "2026-12-25T23:23:47-06:00",
+  "version": "56c5dd8b",
+  "fecha": "2026-12-25T23:46:00-04:00",
   "kernel": "6.12.94",
   "bin": "bin/targets/ramips/mt7621/openwrt-ramips-mt7621-mikrotik_routerboard-750gr3-initramfs-kernel.bin",
-  "bin_sha256": "710960a93017ecb3c818670b464381bce6081594eaacf2a87022e98c237fb734",
-  "bin_bytes": "4308188",
+  "bin_sha256": "56c5dd8b7b1dab58f6b63fa92f9e115cb10d28fd82db19f933e1db17e6a37797",
+  "bin_bytes": "4307868",
   "config_sha256": "1b6d95cadc71fb239153f008c254cc82e1fd984c913520cce281869e5a790e8f",
-  "symbols": {"y": 730, "m": 21},
+  "symbols": {
+    "y": 730,
+    "m": 21
+  },
   "initramfs_cpio_files": 542,
   "initramfs_apps": 67,
   "target_packages_default": "base-files ca-bundle dnsmasq dropbear firewall4 fstools kmod-crypto-hw-eip93 kmod-gpio-button-hotplug kmod-leds-gpio kmod-nft-offload kmod-usb3 libc libgcc libustream-mbedtls logd mtd netifd nftables odhcp6c odhcpd-ipv6only ppp ppp-mod-pppoe procd-ujail uci uclient-fetch urandom-seed urngd ",

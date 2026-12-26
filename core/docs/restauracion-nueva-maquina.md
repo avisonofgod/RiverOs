@@ -46,8 +46,8 @@ git clone https://github.com/avisonofgod/RiverOs.git riveros-build   # (redirige
 Bins de referencia (si no se compila):
 ```sh
 sha256sum core/perfiles/v33/bin/*.bin     # debe coincidir con bin/SHA256
-# initramfs  710960a93017ecb3c818670b464381bce6081594eaacf2a87022e98c237fb734  4308188 B
-# sysupgrade 6c46035dde11021a0ac11176010e8f4631f473242aed77c1e4e464cdccf3685f  4522612 B
+# initramfs  56c5dd8b7b1dab58f6b63fa92f9e115cb10d28fd82db19f933e1db17e6a37797  4307868 B
+# sysupgrade 5b87ffbc019dbdaea3daa6f7ea5364ebef9d3b95c887fe6105478a39d0260157  4522612 B
 ```
 
 ## 2. Loader netboot (dnsmasq BOOTP + TFTP)
@@ -84,8 +84,12 @@ IP 192.168.88.2 sigue puesta antes de cada ronda.
    ```
 4. Subir el sysupgrade y escribirlo (flujo verificado):
    ```sh
-   scp core/perfiles/v33/bin/riveros-6.12.94-v33-squashfs-sysupgrade.bin root@192.168.88.3:/tmp/sys.bin
-   scp core/scripts/netboot/flash_nand.sh root@192.168.88.3:/tmp/
+   # OJO: dropbear de la imagen NO trae scp/sftp -> usar ssh + cat:
+   ssh -i ~/.ssh/id_ed25519 root@192.168.88.3 'cat > /tmp/sys.bin' \
+       < core/perfiles/v33/bin/riveros-6.12.94-v33-squashfs-sysupgrade.bin
+   ssh -i ~/.ssh/id_ed25519 root@192.168.88.3 'cat > /tmp/flash_nand.sh' \
+       < core/scripts/netboot/flash_nand.sh
+   # (equivalente: scp si el destino tuviera dropbear con sftp-server)
    ssh root@192.168.88.3 'sh /tmp/flash_nand.sh /tmp/sys.bin'
    ```
    `flash_nand.sh` calcula kernel=47 bloques y rootfs=23 (total 70), hace

@@ -1,14 +1,14 @@
 {
   "perfil": "v33",
-  "version": "710960a9",
-  "fecha": "2026-12-25T23:23:00-04:00",
+  "version": "56c5dd8b",
+  "fecha": "2026-12-25T23:46:00-04:00",
   "kernel": "6.12.94",
   "arbol_openwrt_commit": "6bad5f205030b2c2636491f4eaf36c22f14a5d9b",
   "kernel_config_sha256": "ver core/perfiles/v33/kernel.config",
   "bin_initramfs": {
     "archivo": "core/perfiles/v33/bin/riveros-6.12.94-v33-initramfs-kernel.bin",
-    "bytes": 4308188,
-    "sha256": "710960a93017ecb3c818670b464381bce6081594eaacf2a87022e98c237fb734",
+    "bytes": 4307868,
+    "sha256": "56c5dd8b7b1dab58f6b63fa92f9e115cb10d28fd82db19f933e1db17e6a37797",
     "entry": "0x80b71000",
     "max_bytes": 6987776,
     "uso": "netboot / RAM (dhcp-boot en el loader)"
@@ -16,9 +16,9 @@
   "bin_sysupgrade": {
     "archivo": "core/perfiles/v33/bin/riveros-6.12.94-v33-squashfs-sysupgrade.bin",
     "bytes": 4522612,
-    "sha256": "6c46035dde11021a0ac11176010e8f4631f473242aed77c1e4e464cdccf3685f",
+    "sha256": "5b87ffbc019dbdaea3daa6f7ea5364ebef9d3b95c887fe6105478a39d0260157",
     "kernel_bloques_64k": 47,
-    "kernel_sha256": "8fc3290884047697bb92ad22dad3b06b75e48d43b3e5e654d0ad5fd587141ba2",
+    "kernel_sha256": "91134def6ace1d9ceaa6f77d0822601b7f20f2b7995e0ab4f794b5a8cc3f919d",
     "squashfs_bloques_64k": 23,
     "total_bloques_64k": 70,
     "uso": "escribir en /dev/mtdblock6 desde offset 0 (PART_NAME=firmware)"
@@ -35,5 +35,5 @@
     "nand": "OK: arranca de flash, /overlay jffs2, ssh por wan 192.168.88.3 (ether1) con authorized_keys y por lan 192.168.10.1 (ether2-5)",
     "nota": "ver core/docs/nand-flash.md y restauracion-nueva-maquina.md"
   },
-  "nota": "El binario historico 6c8492de (4 200 220 B) NO esta en el repo ni en el host. Este rebuild (710960a9) es el vigente: incluye CONFIG_SQUASHFS/JFFS2/OVERLAY_FS (arranque de NAND) y es el validado en hardware el 2026-12-25."
+  "nota": "v33 vigente = rebuild sin el init.d temporal riveros-diag (diagnostico sin consola, ya innecesario); incluye CONFIG_SQUASHFS/JFFS2/OVERLAY_FS. Validado en hardware 2026-12-25: flasheo mtdblock6 y 2o boot OK (overlayfs:/overlay jffs2, ssh por wan 192.168.88.3, br-lan 192.168.10.1). Anterior: 710960a9 / 6c46035d."
 }

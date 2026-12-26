@@ -34,9 +34,10 @@ Historial v33:
 - `0ad666f7` — 1er rebuild 2026-12-25: sin SQUASHFS -> solo RAM.
 - `a3639153` — 2do rebuild: con SQUASHFS/JFFS2 -> arranca de NAND, LAN rota
   (bridge en sintaxis vieja), sin OVERLAY_FS -> sin ssh en NAND.
-- `710960a9` — rebuild vigente (initramfs) / `6c46035d` (sysupgrade):
-  + OVERLAY_FS, bridge con `config device`, guard de rename-ports corregido,
-  authorized_keys y dropbear en background. **Unico validado completo.**
+- `710960a9` / `6c46035d` — rebuild con OVERLAY_FS, bridge `config device`,
+  guard de rename-ports corregido, authorized_keys, dropbear en background.
+- `56c5dd8b` / `5b87ffbc` — **vigente**: lo mismo + quitado el init.d
+  temporal `riveros-diag`. Validado flash + 2 boots (2026-12-25).
 
 ## risp/ — VARIANTE EXPERIMENTAL (v33 + dataplane Risp, en pausa)
 
@@ -56,7 +57,8 @@ Build:
 
 ## Historial de bins (shas)
 
-- 710960a9 / 6c46035d — v33 vigente (initramfs / sysupgrade), validado NAND
+- 56c5dd8b / 5b87ffbc — v33 VIGENTE (initramfs / sysupgrade), validado NAND
+- 710960a9 / 6c46035d — v33 anterior (con riveros-diag), validado NAND
 - 6c8492de — v33 historico (perdido)
 - 28200332 — risp F2: kernel dataplane =y, framework puro — RED OK (1/1)
 - d08962f4 — risp: +libcurl/userspace (build 5) — sin probar (pkg incorrecto)
