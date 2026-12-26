@@ -48,15 +48,41 @@ COMPLETO en el RB750Gr3 con RiverOS v33 (mipsel 24kc, kernel 6.12.94, musl).
   /etc/init.d/risp (START=96, RISP_DIR=/usr/share/risp, setsid) +
   /etc/rc.d/S96risp. Reboot verificado: vuelve solo, :8081 200.
   /overlay usados 2400 KB de 11 712 KB.
-- F3 EN CURSO (adaptacion): 500 por dependencias ausentes:
-  * /api/ip-addresses -> 500 (lee /etc/network/interfaces de Alpine)
-  * /api/ppp/active -> 500 (os error 2: falta ruta/runtime de ppp)
-  * /api/pools -> 500 (/etc/dnsmasq.conf no existe)
-  * /api/firewall/rules -> cae en la SPA (ruta no registrada en este build)
-  Sin nft/tc/wg/unbound/dnsmasq/pppoe-server en la imagen: los handlers que
-  los invocan solo loguean aviso (Risp arranca igual).
+- F3 EN CURSO (adaptacion). CAUSA RAIZ REAL (medida 2026-12-26 10:xx, en el
+  router con RiverOS v33): el port asume Alpine, y RiverOS no tiene:
+  * NO hay `bash` -> 9 llamadas `Command::new("bash")` en handlers/ppp.rs
+    (fetch_ppp_links, active_list, kill, scripts) devuelven os error 2 = 500.
+    RiverOS solo trae /bin/sh (busybox).
+  * NO hay `iproute2`: `ip` es busybox y NO acepta `-json`/`-j`/`-s`
+    (solo `ip addr show` en texto; `-json` imprime usage y stdout vacio).
+    Afecta /api/ip-addresses (ip -json addr show) y /api/ppp/active
+    (ip -json addr show type ppp + ip -j -s link show type ppp).
+  * NO hay /etc/dnsmasq.conf ni /etc/network/interfaces (RiverOS usa UCI
+    /etc/config/{network,system,dropbear} y no trae dnsmasq) -> /api/pools
+    500 y la persistencia de /api/ip-addresses escribe un fichero que el
+    router no lee (best-effort, no rompe).
+  * NO hay `rc-service` (10 usos): recargas de servicios fallan.
+  * NO hay nft / tc / wg / unbound / pppoe-server: hotspot, adfiltro,
+    firewall y wireguard solo loguean aviso (Risp arranca igual).
+  * /api/firewall/rules -> 200 pero cae en la SPA (ruta no registrada).
+  * /etc/ppp y /etc/Risp no existen; /var/run/lock si (var/run es symlink a
+    /var/lock en /tmp -> efimero, se pierde al reiniciar).
+  Halagador pero no bloqueante: hotspot nft avisa al arranque, dnsmasq sync
+  "os error 2", Risp sigue sirviendo SPA + API.
 
-## Cambios de port ya aplicados (solo en /root/rispriveros-work)
+## PAUSA (2026-12-26 10:4x)
+
+- Pruebas DETENIDAS por decision de Abdias: el RB750Gr3 se restauro a
+  RouterOS (netinstall). Se para el port hasta nuevo aviso.
+- dnsmasq DHCP del host (192.168.88.2 -> RB) detenido; /tmp/MAC-Telnet
+  compilado solo sirvio para macping (no hace falta).
+- RouterOS restaurado = config default: dhcp-client en ether1 (tomo lease
+  192.168.88.59, hostname hEX), LAN bridge 192.168.88.1 en ether2-5,
+  firewall default dropea input fuera de LAN y mac-server solo LAN:
+  por ether1 no entraba ssh/winbox/mac-telnet. Para volver a RiverOS:
+  netboot (ruta minimal, core/docs/nand-flash.md seccion 7).
+
+## Cambios de port ya aplicados (solo en rispriveros-work/ del repo)
 
 1. `src/handlers/hotspot.rs` — MIPS32 no tiene atomicos de 64 bits:
    `RT_LAST_HIT`: AtomicU64 -> Mutex<u64>; `ACCT_INTERIM_COUNT`: AtomicU64 ->
@@ -65,17 +91,31 @@ COMPLETO en el RB750Gr3 con RiverOS v33 (mipsel 24kc, kernel 6.12.94, musl).
    `fn proj_dir()`: `$RISP_DIR` -> `/usr/share/risp` -> BUILD_DIR.
 3. `.cargo/config.toml` — linker y flags musl mipsel (nuevo).
 
-## Punto de reanudacion (siguiente tick)
+## Punto de reanudacion (para retomar en esta u otra maquina)
 
-1. `grep -n "^error" /tmp/risp-mips-build.log` (0 esperado) y
-   `ls -l /root/rispriveros-work/target/mipsel-unknown-linux-musl/release/Risp`.
-2. Atacar los 500 de F3 en este orden: ip-addresses, ppp/active, pools,
-   firewall/rules (comprobar si la ruta existe en main.rs).
-3. Tras cada cambio: rebuild (51 s) + subir con
-   `ssh ... 'cat > /tmp/risp/Risp' < binario`, `killall Risp`, relanzar con
-   RISP_DIR=/usr/share/risp y curl al endpoint.
-4. Cuando el binario cambie: copiarlo a /usr/bin/Risp del router y
-   `sync`.
+0. Preparar host (nada de esto esta versionado, es del host):
+   - rustup con `nightly` (hace falta `rust-src` para -Z build-std)
+   - toolchain musl mipsel (OpenWrt staging_dir, ver .cargo/config.toml) y
+     ajustar `linker` a la ruta local
+   - `cargo +nightly build --release --target mipsel-unknown-linux-musl
+     -Z build-std=std,panic_abort` (1m50s en frio, 51s con cache)
+   - binario ya construido versionado en `rispriveros-work/bin/Risp`
+     (4 133 460 B, mismos bytes que target/.../release/Risp)
+1. Router: volver a RiverOS con la ruta minimal (core/docs/nand-flash.md
+   seccion 7): netboot con `riveros-6.12.94-initramfs-kernel.bin` (versionado
+   en core/perfiles/v33/bin/) -> squashfs-sysupgrade -> dd -> reboot.
+2. F3 en este orden:
+   a. `Command::new("bash")` -> `sh` (9 sitios, handlers/ppp.rs)  [1 linea por
+      sitio, riesgo bajo]
+   b. `ip -json` / `ip -j -s` -> parsear `ip addr show` (texto busybox) o leer
+      /sys/class/net/<if>/statistics/{rx,tx}_bytes para contadores
+      (ip-addresses + ppp/active)
+   c. pools: /etc/dnsmasq.conf ausente -> lista vacia si no existe (no 500) y
+      persistencia en UCI o fichero propio; rc-service -> no-op si no existe
+   d. firewall/rules: registrar ruta en main.rs (o devolver [] en RiverOS)
+3. Deploy: `ssh root@<ip> 'cat > /tmp/risp/Risp' < binario`, `killall Risp`,
+   relanzar `RISP_DIR=/usr/share/risp setsid /usr/bin/Risp`, curl al endpoint.
+4. Copiar a /usr/bin/Risp del router + `sync` cuando el binario cambie.
 
 ## Verificacion (comandos reales)
 

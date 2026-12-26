@@ -221,7 +221,9 @@ Estado verificado (cable en ether1 = wan):
 
 ## 7. Ruta minimal -> completo
 
-1. `dhcp-boot=riveros-6.12.94-initramfs-kernel.bin` + push de reset ->
+1. `dhcp-boot=riveros-6.12.94-initramfs-kernel.bin` (versionado en
+   `core/perfiles/v33/bin/riveros-6.12.94-minimal-initramfs-kernel.bin`,
+   sha `ef9012c7…5ccf69`, ver `MINIMAL.SHA256`) + push de reset ->
    RiverOS minimo en RAM (ssh 192.168.88.3 con cable en ether1, o
    192.168.10.1 con cable en ether2).
 2. Subir `*-squashfs-sysupgrade.bin` (ssh + `cat >`, dropbear sin scp) y escribirlo en firmware (dd, sec. 3)
