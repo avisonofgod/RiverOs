@@ -43,10 +43,10 @@ start() {
 }
 
 rename_ports() {
-    if ! names_match_uci; then
-        echo "rename-ports: /etc/config/network usa wan/lan2-5; rename cancelado" >&2
-        return 0
-    fi
+	if names_match_uci; then
+		echo "rename-ports: /etc/config/network usa wan/lan2-5; rename cancelado" >&2
+		return 0
+	fi
     # Orden critico: liberar eth0 primero (cpu port -> sw0), luego los demas.
     ip link set eth0 name sw0 2>/dev/null
     ip link set wan name eth0 2>/dev/null

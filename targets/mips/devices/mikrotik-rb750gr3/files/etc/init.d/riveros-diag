@@ -1,0 +1,25 @@
+#!/bin/sh /etc/rc.common
+# RiverOS - diagnostico de arranque (escribe en /etc/.diag -> rootfs_data)
+# Temporal: sirve para ver que pasa en un arranque de NAND sin consola.
+START=99
+STOP=1
+start() {
+	(
+		sleep 25
+		{
+			echo "== date"; date
+			echo "== uname"; uname -a
+			echo "== cmdline"; cat /proc/cmdline
+			echo "== link"; ip -br link 2>&1
+			echo "== addr"; ip -br addr 2>&1
+			echo "== mtd"; cat /proc/mtd
+			echo "== mounts"; mount
+			echo "== ubus"; ubus list 2>&1
+			echo "== netifd dump"; ubus call network.interface dump 2>&1 | head -60
+			echo "== logread"; logread 2>&1 | tail -80
+			echo "== dropbear-manual"; cat /tmp/dropbear-manual.log 2>/dev/null
+			echo "== ps"; ps 2>&1 | head -40
+		} > /etc/.diag 2>&1
+	) &
+}
+stop() { return 0; }
