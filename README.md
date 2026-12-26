@@ -1,63 +1,55 @@
 # RiverOS
 
-Sistema operativo embebido mínimo para hardware MikroTik (y futuras variantes),
-construido sobre el árbol RiverOs. Jerarquía:
+Sistema operativo embebido mínimo para hardware MikroTik RB750Gr3 (mmips /
+MT7621), construido sobre un árbol OpenWrt propio (commit
+`6bad5f205030b2c2636491f4eaf36c22f14a5d9b`, kernel 6.12.94).
+
+## Estructura (vigente)
 
 ```
-RiverOS Core                  <- fuente del sistema (no instalable)
-├── core/
-│   ├── configs/              <- configs base y perfiles (debug/netboot/release)
-│   ├── docs/                 <- documentación técnica
-│   ├── scripts/              <- scripts de compilación e init.d
-└── targets/
-    └── mips/
-        ├── common/           <- común a MIPS
-        ├── mt7621/           <- kernel/config del SoC MT7621
-        └── devices/
-            └── mikrotik-rb750gr3/   <- imagen específica RB750Gr3
-                ├── files/           <- preinit (red manual), shadow
-                ├── kernel-min-6.12.config
-                ├── kernel-full-6.12.config.bak
-                └── docs/
-
-patches/                       <- parches locales documentados
-    ├── 0001-dsa-mt7530-select-regmap-mmio.patch   (bug backport RiverOs)
-    └── 935-load-y-mt7621-82000000.patch           (contrato RouterBOOT)
+core/
+  docs/         nand-flash.md, recovery-netboot.md, hardware-rb750gr3.md,
+                security.md, kernel-build.md, architecture.md, ...
+  perfiles/
+    v33/        ARBOL.md (contrato del árbol), kernel.config, target.config,
+                bin/{SHA256,BUILD.json}  <- binario FUNCIONAL de referencia
+    risp/       configs del perfil Risp (BNG/PPPoE)
+  scripts/      build-kernel.sh, checkout-riveros.sh, check-config.sh,
+                reduce-config.sh, build-notify.sh
+  configs/      configs base y referencias UCI
+  artifacts/    BUILD-6c8492de…json (v33 funcional), BUILD-a3639153…json
+                (rebuild con squashfs), BUILD-latest.json
+targets/mips/
+  common/, mt7621/, devices/mikrotik-rb750gr3/{config,files}
+patches/kernel/ 0001-dsa-mt7530-select-regmap-mmio.patch, 0935-load-y-mt7621
+docs/archive/   OBSOLETO: KERNELDESDE0 (sesiones E1/E2 con rootfs propio,
+                kernel 5.10), rootfs-riveros-e2, scripts-e2, configs viejos,
+                artifacts-obsoletos, target-test.config
 ```
 
-## RiverOS-MIPS (firmware mínimo arrancable)
-- Kernel Linux 6.12.94 (RiverOs 25.12-RiverOs) para MT7621
-- Device Tree RB750Gr3 (wan=ether1, lan2-5=ether2-5)
-- Initramfs con preinit (red manual + dropbear)
-- Contrato RouterBOOT v6: entry 0x80b71000 + MIPS_RAW_APPENDED_DTB=y
-  + load-y 0xffffffff82000000 (anti-solape de descompresión)
+## Imagen v33 (reconstruida 2026-12-25)
 
-## RiverOS-MIPS-RB750Gr3 (imagen)
-- Bin: riveros-6.12.94-v18 (4.39MB) — netboot BOOTP/TFTP
-- 42 paquetes (userspace mínimo: base-files, busybox, dropbear, procd...)
-- Red: wan 192.168.88.3 (preinit) o DHCP; br-lan 192.168.10.1 (lan2-5)
-  — wan y br-lan en /24 distintos: 192.168.88.0/24 es la red del loader netboot
-- SSH: dropbear, root/rbadmin2026 (CAMBIAR en producción)
+- `riveros-6.12.94-initramfs-kernel.bin` 4 270 252 B sha256
+  `a3639153…490e40` — netboot/RAM (entry 0x80b71000, dtb=1)
+- `openwrt-…-squashfs-sysupgrade.bin` 4 457 076 B sha256 `34903486…d6a6`
+  — PLAIN v6 (RouterBOOT 6.47.10; NUNCA `-v7`), 46 bloques kernel yaffs +
+  23 de squashfs
+- Arranca **de NAND** (verificado: ping 192.168.88.3 tras reboot).
+  Requiere `CONFIG_SQUASHFS=y` + `CONFIG_JFFS2_FS=y` en `v33/kernel.config`
+  (sin ellos el kernel es solo-initramfs y no monta raíz desde flash).
+- Red: lan br-lan 192.168.10.1 (lan2-5 = ether2-5), wan 192.168.88.3
+  (ether1). 192.168.88.0/24 queda para el loader netboot.
+- SSH: dropbear (`dropbear -s -g`: solo clave en modo NAND). Password dev
+  del overlay `rbadmin2026` (CAMBIAR en producción).
 
 ## Estado
-- [x] 22.03.3 minimal (33 paq) validado por netboot (base de referencia)
-- [x] Kernel 6.12.94 propio arranca por netboot (red + SSH)
-- [x] Kernel mínimo (config reducido ~465 =y desde ~1100)
-- [ ] Validar v18 (MT7530 MMIO + REGMAP)
-- [ ] Kernel release (sin debug) + perfiles
 
-## Perfiles de configuracion (targets/mips/devices/mikrotik-rb750gr3/config/)
+- [x] Kernel 6.12.94 propio arranca por netboot (RAM) y de NAND (squashfs)
+- [x] Escritura de NAND desde initramfs documentada (dd al firmware desde
+      offset 0) — `core/docs/nand-flash.md`
+- [x] Netboot de recuperación: dnsmasq 2.91 + `bootp-dynamic` + runner
+- [ ] Reducir firmware a lo mínimo (boot + ssh + ip + wan/lan + ping)
+- [ ] Provisionar password/clave en primer arranque (no en el repo)
 
-Fragmentos (fuente primaria — combinados generan el .config):
-- hardware.config — red DSA/MT7530 + UART + WDT del RB750Gr3
-- netboot.config  — initramfs + entry 0x80b71000 + RAW_DTB
-- release.config  — minimo de produccion
-- debug.config    — tracing + symbols
-
-Base compartida: targets/mips/common/mips-base.config y
-targets/mips/mt7621/mt7621-base.config.
-
-Comprobacion automatica del config: core/scripts/check-config.sh
-(verifica red + contrato RouterBOOT + consola).
-
-Snapshots completos generados: docs/archive/configs/
+Build: `SKIP_PKG=1 core/scripts/build-kernel.sh <arbol-openwrt>`
+(gate: entry 0x80b71000, dtb, tamaño < 6 987 776, `CONFIG_MT7621_WDT=y`).

@@ -20,6 +20,11 @@ Ethernet y se restaura desde ahi.
 
 ## Procedimiento (host Linux aislado)
 
+> IPs VIGENTES: el loader vive en 192.168.88.2/24 (cable en ether1=wan).
+> RiverOS rescate: lan 192.168.10.1 (cable ether2), wan 192.168.88.3 (ether1).
+> OpenWrt 22.03.3 de rescate: lan 192.168.1.1, wan por DHCP (192.168.88.50-100).
+> Las 192.168.5.x de abajo son historicas: usar 192.168.88.x / 192.168.10.1.
+
 ```sh
 # 1. Host de recuperacion, interfaz dedicada (ej: enp3s0)
 sudo dnsmasq --no-daemon --port=0 \

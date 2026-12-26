@@ -1,5 +1,9 @@
 # RiverOs — build 22.03.3 (ruta B: ingeniería inversa del funcional)
 
+> **OBSOLETO (2026-12-25).** Esta nota es del 2026-08-31: el kernel 6.12.94
+> propio SI arranca por netboot (RAM) y tambien de NAND — ver `kernel-build.md`
+> y `nand-flash.md`. Se conserva solo como historial de la decision.
+
 Estado: 2026-08-31. Kernel 6.12.94 propio NO arranca por netboot (solapamiento
 de descompresión: vmlinux 12.9MB a 0x80001000 pisa el payload en 0x80b73c80).
 DECISIÓN: reducir el 22.03.3 funcional (kernel 5.10.161) de a poco.

@@ -6,16 +6,19 @@
 - Switch: MT7530 (DSA) — 5 puertos GbE + puerto CPU interno
 - RouterBOOT: **6.47.10 (v6)** → sysupgrade **PLAIN** (NO -v7, brick)
 
-## Mapeo de puertos (nombres kernel)
+## Mapeo de puertos (nombres kernel, DTS de OpenWrt/RiverOS)
 
-| Nombre kernel | Puerto fisico | Uso |
+| Nombre DTS | Puerto fisico | Uso |
 |---|---|---|
-| eth0 | ether1 | Consola / acceso fisico (192.168.5.1) |
-| eth1 | ether2 | Libre (configurable por Risp) |
-| eth2 | ether3 | Libre |
-| eth3 | ether4 | Libre |
-| eth4 | ether5 | Libre |
-| sw0 | — | Puerto CPU del switch (interno, oculto) |
+| wan | ether1 | WAN / netboot (RouterBOOT solo usa ether1) |
+| lan2..lan5 | ether2..ether5 | LAN (br-lan) |
+| eth0 | (cpu port MT7530) | interno, oculto |
+
+IPs vigentes: RiverOS en NAND/RAM -> lan 192.168.10.1 (br-lan, lan2-5),
+wan 192.168.88.3 (ether1). OpenWrt 22.03.3 de rescate -> lan 192.168.1.1,
+wan por DHCP (192.168.88.50-100). Con el cable en ether1 (wan) el firewall de
+OpenWrt RECHAZA ssh; para ssh, cable a ether2.
+`rename-ports` (START=08) solo renombra a ethX si la UCI NO usa wan/lan2-5.
 
 Rename en boot: `rename-ports` (START=08, antes de network START=20).
 PITFALL: renombrar en vivo con netifd corriendo tira la IP — usar UCI+init
