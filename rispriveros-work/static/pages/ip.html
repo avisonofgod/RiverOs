@@ -1,0 +1,995 @@
+<div class="page-header">
+  <h3 class="page-title">🌐 IP</h3>
+  <div style="display:flex;gap:0.5rem">
+    <button class="btn-primary" onclick="cargarTodoIP()">⟳ Refrescar</button>
+  </div>
+</div>
+
+<!-- TABS: solo en navbar inferior (subnav) -->
+
+<!-- SECCION ADDRESSES -->
+<div id="sec-ip-addresses" class="ip-sec">
+  <div style="display:flex;gap:0.5rem;padding:8px 0">
+    <button class="btn-primary" onclick="cargarInterfacesFormIP();zModal.show('add-ip-modal','&#x2795; Add IP',addIPForm(),'Agregar',addIP,{size:'lg', cols:2})">+ Add IP</button>
+  </div>
+  <div id="ip-addresses-content">
+    <div class="loading">Cargando direcciones IP...</div>
+  </div>
+</div>
+
+<!-- SECCION ROUTES -->
+<div id="sec-ip-routes" class="ip-sec" style="display:none">
+  <div style="display:flex;gap:0.5rem;padding:8px 0">
+    <button class="btn-primary" onclick="mostrarAddRoute()">+ Add Route</button>
+  </div>
+  <div id="routes-content">
+    <div class="loading">Cargando rutas...</div>
+  </div>
+</div>
+
+<!-- SECCION ARP -->
+<div id="sec-ip-arp" class="ip-sec" style="display:none">
+  <div class="table-responsive">
+  <table>
+    <thead>
+      <tr>
+        <th>IP</th>
+        <th>MAC</th>
+        <th>INTERFACE</th>
+        <th>STATE</th>
+      </tr>
+    </thead>
+    <tbody id="arp-tbody"></tbody>
+  </table>
+  </div>
+</div>
+
+<!-- SECCION DHCP LEASES -->
+<div id="sec-ip-dhcp" class="ip-sec" style="display:none">
+  <div style="display:flex;gap:0.5rem;padding:8px 0">
+    <input id="lease-search" class="form-input" type="text" placeholder="🔍 Buscar por IP / MAC / Hostname..." style="max-width:260px" oninput="renderLeases()"/>
+    <button class="btn-ghost" onclick="cargarDhcpLeases()" title="Actualizar">Actualizar</button>
+  </div>
+  <div id="dhcp-leases-content" class="page-content">
+    <div class="loading">Cargando leases...</div>
+  </div>
+</div>
+
+<!-- SECCION POOLS -->
+<div id="sec-ip-pools" class="ip-sec" style="display:none">
+  <div class="notice-info">
+    <span class="notice-icon">🚫</span>
+    <span class="notice-text">Para PPPoE el pool se configura en <strong>PPP / Profiles</strong>, no aquí. Este pool es para DHCP.</span>
+  </div>
+  <div style="display:flex;gap:0.5rem;padding:8px 0">
+    <button class="btn-primary" onclick="mostrarAddPool()">+ Add Pool</button>
+  </div>
+  <div id="pools-content" class="page-content"><div class="loading">Cargando pools...</div></div>
+</div>
+
+<!-- SECCION ADFILTRO (reemplaza a la antigua DNS: 2026-09-29) -->
+<div id="sec-ip-adfiltro" class="ip-sec" style="display:none">
+  <div class="notice-info">
+    <span class="notice-icon">🛡️</span>
+    <span class="notice-text">El filtrado DNS aplica <b>solo a hotspot</b> (192.168.10.0/24) y <b>PPPoE</b>
+    (192.168.20.0/24). <b>WireGuard y LAN no se filtran</b> (si se bloqueara el resolutor por WG se
+    perdería el acceso remoto). El DNS entregado lo aplica cada equipo al <b>renovar su IP</b>
+    (hotspot) o al <b>reconectar</b> (PPPoE).</span>
+  </div>
+
+  <div class="card" style="margin-top:12px"><div class="card-body">
+    <h3 style="margin:0 0 10px 0;color:#e68a2e">Estado</h3>
+    <div id="afEstado" style="font-family:monospace;font-size:14px;line-height:1.9">Cargando...</div>
+  </div></div>
+
+  <div class="card" style="margin-top:12px"><div class="card-body">
+    <h3 style="margin:0 0 10px 0;color:#e68a2e">Modo de funcionamiento</h3>
+    <div style="line-height:2.1;font-size:14px">
+      <label style="display:block"><input type="radio" name="afMode" value="off"> <b>Desactivado</b>
+        — sin filtro; los clientes reciben los DNS públicos de abajo</label>
+      <label style="display:block"><input type="radio" name="afMode" value="opcional"> <b>Opcional</b>
+        — filtra a quien use el gateway como DNS (si el cliente cambia su DNS, se lo salta)</label>
+      <label style="display:block"><input type="radio" name="afMode" value="forzado"> <b>Forzado</b>
+        — además redirige el puerto 53 al gateway y bloquea DoT (853) en hotspot/PPPoE</label>
+    </div>
+    <div style="margin-top:12px">
+      <button class="btn" onclick="afSetMode()" style="background:#e68a2e;color:#fff;padding:9px 22px;border:none;border-radius:6px;cursor:pointer">Aplicar modo</button>
+      <span id="afModeMsg" style="margin-left:12px;font-size:14px"></span>
+    </div>
+    <div id="afPasos" style="margin-top:10px;font-family:monospace;font-size:12px;color:#9ca3af;white-space:pre-wrap"></div>
+  </div></div>
+
+  <div class="card" style="margin-top:12px"><div class="card-body">
+    <h3 style="margin:0 0 10px 0;color:#e68a2e">DNS públicos (solo en modo Desactivado)</h3>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input id="afDnsOff" class="form-input" type="text" placeholder="9.9.9.9,1.1.1.1" style="width:320px;font-family:monospace">
+      <button class="btn" onclick="afGuardarDns()" style="background:#555;color:#fff;padding:8px 16px;border:none;border-radius:6px;cursor:pointer">Guardar</button>
+      <span id="afDnsMsg" style="font-size:13px"></span>
+    </div>
+    <div id="afDnsActual" style="margin-top:8px;font-family:monospace;font-size:13px;color:#9ca3af"></div>
+  </div></div>
+
+  <div class="card" style="margin-top:12px"><div class="card-body">
+    <h3 style="margin:0 0 10px 0;color:#e68a2e">Listas de bloqueo</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>LISTA</th><th>REGLAS</th><th>ACTIVA</th><th>ÚLTIMA</th><th></th></tr></thead>
+      <tbody id="afListas"><tr><td colspan="5" class="page-empty">Cargando...</td></tr></tbody>
+    </table></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px">
+      <input id="afListaNombre" class="form-input" type="text" placeholder="Nombre (ej. AdAway)" style="width:180px">
+      <input id="afListaUrl" class="form-input" type="text" placeholder="https://…/hosts.txt" style="width:340px;font-family:monospace">
+      <button class="btn" onclick="afAddLista()" style="background:#555;color:#fff;padding:8px 16px;border:none;border-radius:6px;cursor:pointer">+ Añadir lista</button>
+      <button class="btn" onclick="afActualizar('')" style="background:#2563eb;color:#fff;padding:8px 16px;border:none;border-radius:6px;cursor:pointer">⟳ Actualizar ahora</button>
+    </div>
+    <div style="margin-top:8px;font-size:12px;color:#9ca3af">RAM estimada de unbound: ~0,65 kB por zona (6 540 zonas ≈ 15 MB).</div>
+    <div id="afListasMsg" style="margin-top:8px;font-family:monospace;font-size:12px;color:#9ca3af;white-space:pre-wrap"></div>
+  </div></div>
+
+  <div class="card" style="margin-top:12px"><div class="card-body">
+    <h3 style="margin:0 0 10px 0;color:#e68a2e">Dominios permitidos / bloqueados</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div>
+        <div style="font-weight:bold;margin-bottom:6px">Whitelist (nunca se bloquean)</div>
+        <div style="display:flex;gap:6px"><input id="afWlDom" class="form-input" type="text" placeholder="dominio.com" style="flex:1">
+          <button class="btn" onclick="afAddDominio('whitelist')" style="background:#16a34a;color:#fff;padding:8px 14px;border:none;border-radius:6px;cursor:pointer">+</button></div>
+        <div id="afWhitelist" style="margin-top:8px;font-family:monospace;font-size:13px;line-height:1.9">—</div>
+      </div>
+      <div>
+        <div style="font-weight:bold;margin-bottom:6px">Blacklist (se bloquean siempre)</div>
+        <div style="display:flex;gap:6px"><input id="afBlDom" class="form-input" type="text" placeholder="dominio.com" style="flex:1">
+          <button class="btn" onclick="afAddDominio('blacklist')" style="background:#dc2626;color:#fff;padding:8px 14px;border:none;border-radius:6px;cursor:pointer">+</button></div>
+        <div id="afBlacklist" style="margin-top:8px;font-family:monospace;font-size:13px;line-height:1.9">—</div>
+      </div>
+    </div>
+    <div id="afDomMsg" style="margin-top:10px;font-family:monospace;font-size:12px;color:#9ca3af;white-space:pre-wrap"></div>
+  </div></div>
+
+  <div class="card" style="margin-top:12px"><div class="card-body">
+    <h3 style="margin:0 0 10px 0;color:#e68a2e">Bloqueos y registro</h3>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <label style="font-size:14px"><input type="checkbox" id="afLogBlocked" onchange="afGuardarLog()"> registrar bloqueos (log de unbound)</label>
+      <button class="btn" onclick="afBloqueos()" style="background:#334155;color:#fff;padding:6px 14px;border:none;border-radius:6px;cursor:pointer">⟳ Refrescar métricas</button>
+
+    </div>
+    <div id="afMetricas" style="margin-top:10px;font-family:monospace;font-size:14px;line-height:1.9">Cargando...</div>
+    <div class="table-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>DOMINIO BLOQUEADO</th><th>VECES</th><th>ÚLTIMO CLIENTE</th></tr></thead>
+      <tbody id="afTop"><tr><td colspan="3" class="page-empty">—</td></tr></tbody>
+    </table></div>
+  </div></div>
+
+  <div class="card" style="margin-top:12px"><div class="card-body">
+    <h3 style="margin:0 0 10px 0;color:#e68a2e">Actualización automática de listas</h3>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <label style="font-size:14px"><input type="checkbox" id="afAutoUpdate"> actualizar automáticamente</label>
+      <label style="font-size:14px">cada <input id="afIntervalo" class="form-input" type="number" min="1" style="width:80px" value="168"> horas</label>
+      <button class="btn" onclick="afGuardarAuto()" style="background:#555;color:#fff;padding:8px 16px;border:none;border-radius:6px;cursor:pointer">Guardar</button>
+      <span id="afAutoMsg" style="font-size:13px"></span>
+    </div>
+    <div id="afAutoProx" style="margin-top:8px;font-family:monospace;font-size:13px;color:#9ca3af"></div>
+  </div></div>
+</div>
+
+<!-- SECCION REMOTE -->
+<div id="sec-ip-remote" class="ip-sec" style="display:none">
+  <div class="card">
+    <div class="card-body" id="remoteContent">
+      <div class="form-group">
+        <label>IP del Cliente (Hotspot/PPPoE):</label>
+        <input type="text" id="remoteIp" class="form-input" placeholder="Ej: 192.168.10.174 (hotspot) o 192.168.20.2 (pppoe)"
+               style="font-family:monospace;font-size:16px;width:340px">
+      </div>
+      <div class="form-group">
+        <label>Puerto del CPE (destino):</label>
+        <input type="number" id="remoteDestPort" class="form-input" value="80" min="1" max="65535"
+               style="font-family:monospace;font-size:16px;width:160px">
+      </div>
+      <div class="form-group">
+        <label>Puerto de acceso (WAN/VPN, fijo):</label>
+        <input type="text" id="remotePort" class="form-input" readonly
+               style="font-family:monospace;font-size:16px;width:160px;background:#2a2a2a">
+      </div>
+      <div style="margin-top:16px">
+        <button class="btn" onclick="applyRemote()" style="background:#e68a2e;color:#fff;padding:10px 24px;border:none;border-radius:6px;cursor:pointer;font-size:15px">
+          🔄 Aplicar
+        </button>
+        <button class="btn" onclick="disableRemote()" style="background:#555;color:#fff;padding:10px 24px;border:none;border-radius:6px;cursor:pointer;font-size:15px;margin-left:8px">
+          ⛔ Desactivar
+        </button>
+        <span id="remoteStatus" style="margin-left:12px;font-size:14px"></span>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="card-body">
+      <h3 style="margin:0 0 12px 0;color:#e68a2e">Estado actual</h3>
+      <div id="remoteState" style="font-family:monospace;font-size:14px;line-height:1.8">
+        Cargando...
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.ip-sec { padding:12px; }
+#remoteContent .form-group { margin-bottom:12px; }
+#remoteContent label { display:block; margin-bottom:4px; color:#aaa; font-size:13px; }
+.form-input {
+  background:#1a1a2e; color:#e0e0e0; border:1px solid #444; border-radius:4px;
+  padding:8px 12px; outline:none;
+}
+.form-input:focus { border-color:#e68a2e; }
+.btn:hover { filter:brightness(1.1); }
+</style>
+
+<script>
+// FUSION 2026-08-15: /ip/addresses + /ip/routes + /ip/arp + /ip/dhcp-server
+//                   + /ip/pools + /ip/adfiltro + /ip/remote -> /ip
+// 2026-09-29: la subpagina DNS se ELIMINA — su funcion la cubre AdFiltro
+//             (aqui se gestiona el filtrado DNS; /api/dns ya no existe).
+var IP_TABS = [
+  {key:'addresses', label:'Addresses'},
+  {key:'routes',    label:'Routes'},
+  {key:'arp',       label:'ARP'},
+  {key:'dhcp',      label:'DHCP Leases'},
+  {key:'pools',     label:'Pools'},
+  {key:'adfiltro',  label:'AdFiltro'},
+  {key:'remote',    label:'Remote'}
+];
+function renderSubnavIP(which){
+  renderSubnavTabs(IP_TABS, which, 'tabIP');
+}
+window.renderSubnavIP = renderSubnavIP;
+
+function tabIP(which){
+  var secs = ['addresses','routes','arp','dhcp','pools','adfiltro','remote'];
+  for(var i=0;i<secs.length;i++){
+    document.getElementById('sec-ip-'+secs[i]).style.display = secs[i]===which ? '' : 'none';
+  }
+  // El resaltado del tab activo lo hace renderSubnavTabs (.sn-tab-active)
+  renderSubnavIP(which);
+  if(which==='addresses') cargarIPs();
+  if(which==='routes') cargarRoutes();
+  if(which==='arp') loadARP();
+  if(which==='dhcp') cargarDhcpLeases();
+  if(which==='pools') cargarPools();
+  if(which==='adfiltro') cargarAdFiltro();
+  if(which==='remote') loadRemote();
+}
+function cargarTodoIP(){
+  cargarIPs(); cargarRoutes(); loadARP(); cargarDhcpLeases(); cargarPools(); cargarAdFiltro(); loadRemote();
+}
+window.tabIP = tabIP;
+window.cargarTodoIP = cargarTodoIP;
+
+/* ── ADDRESSES (de ip-addresses.html) ── */
+const IP_API = '/api/ip-addresses';
+const IP_ADD_API = '/api/ip-addresses';
+
+function addIPForm(){
+  return '<div class="form-group">'+
+    '<label class="form-label">Interface <span class="text-danger">*</span></label>'+
+    '<select id="addip-interface" class="form-input" required>'+
+      '<option value="">Select interface...</option>'+
+    '</select>'+
+    '</div>'+
+    '<div class="form-group">'+
+      '<label class="form-label">IP Address (CIDR) <span class="text-danger">*</span></label>'+
+      '<input type="text" id="addip-address" class="form-input" placeholder="e.g. 192.168.30.1/24" required>'+
+    '</div>';
+}
+
+function cargarInterfacesFormIP(){
+  fetch('/api/interfaces')
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+      var sel = document.getElementById('addip-interface');
+      if(!sel) return;
+      var opts = '<option value="">Select interface...</option>';
+      for(var i=0;i<data.length;i++){
+        var d = data[i];
+        if(d.type === 'loopback' || d.type === 'wireguard' || d.type === 'bridge' || d.type === 'other' || d.type === 'ppp') continue;
+        opts += '<option value="'+d.name+'">'+d.name+' ('+d.type+')</option>';
+      }
+      sel.innerHTML = opts;
+    })
+    .catch(function(){});
+}
+
+function addIP(){
+  var rawIface = document.getElementById('addip-interface').value;
+  var iface = rawIface.split('@')[0]; // limpiar @parent para VLANs
+  var addr = document.getElementById('addip-address').value;
+  if(!rawIface || !addr){ alert('Interface and IP Address are required'); return; }
+  fetch('/api/ip-addresses', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({interface: iface, address: addr})
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if(d.error){ alert('Error: '+d.error); return; }
+    zModal.close('add-ip-modal');
+    cargarIPs();
+  }).catch(function(e){ alert('Error: '+e.message); });
+}
+
+function eliminarIP(iface, address){
+  if(!confirm('Delete IP '+address+' from '+iface+'?')) return;
+  var encAddr = encodeURIComponent(address);
+  fetch('/api/ip-addresses/'+encodeURIComponent(iface)+'/'+encAddr, {
+    method: 'DELETE'
+  }).then(function(r){ return r.json(); }).then(function(d){
+    cargarIPs();
+  }).catch(function(e){ alert('Error: '+e.message); });
+}
+
+function cargarIPs(){
+  var container = document.getElementById('ip-addresses-content');
+  container.innerHTML = '<div class="loading">Cargando direcciones IP...</div>';
+
+  fetch(IP_API)
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+      if(!data || data.length===0){
+        container.innerHTML = '<div class="empty-state">'+
+          '<div class="empty-icon">&#x1f3e0;</div>'+
+          '<div class="empty-title">No IP addresses found</div>'+
+        '</div>';
+        return;
+      }
+      var rows = '';
+      for(var i=0;i<data.length;i++){
+        var ip = data[i];
+        var badgeClass = 'badge-success';
+        var badgeText = '<span class="badge '+badgeClass+'">&#x1f7e2; Active</span>';
+        rows += '<tr>'+
+          '<td><span class="tx-mono tx-weight-600">'+escHtml(ip.address)+'</span></td>'+
+          '<td><span class="tx-code">'+escHtml(ip.interface)+'</span></td>'+
+          '<td>'+badgeText+'</td>'+
+          '<td><button class="btn-icon-danger" onclick="eliminarIP(\''+escHtml(ip.interface)+'\',\''+escHtml(ip.address)+'\')" title="Delete IP">&#x1f5d1;</button></td>'+
+        '</tr>';
+      }
+      container.innerHTML = '<div class="table-wrap"><table><thead><tr>'+
+        '<th>Address</th><th>Interface</th><th>Status</th><th></th>'+
+      '</tr></thead><tbody>'+rows+'</tbody></table></div>';
+    })
+    .catch(function(e){
+      container.innerHTML = '<div class="empty-state"><div class="empty-icon">&#x26a0;&#xfe0f;</div><div class="empty-title">Connection error</div><div class="empty-desc">'+e.message+'</div></div>';
+    });
+}
+
+window._initIPAddrs = cargarIPs;
+
+/* ── ROUTES (de ip-routes.html) ── */
+function parseRawRoute(raw){
+  var dest = '', gw = '—', iface = '', metric = '—', isDefault = false;
+  if(!raw) return {destination:dest,gateway:gw,iface:iface,metric:metric,isDefault:isDefault};
+  // default via 192.168.1.1 dev eth0 metric 202
+  // 10.7.0.0/24 dev wg0 scope link
+  var parts = raw.split(/\s+/);
+  dest = parts[0] || '';
+  isDefault = (dest === 'default');
+  for(var i=1;i<parts.length;i++){
+    if(parts[i]==='via' && parts[i+1]){ gw=parts[i+1]; i++; }
+    else if(parts[i]==='dev' && parts[i+1]){ iface=parts[i+1]; i++; }
+    else if(parts[i]==='metric' && parts[i+1]){ metric=parts[i+1]; i++; }
+  }
+  return {destination:dest,gateway:gw,iface:iface,metric:metric,isDefault:isDefault};
+}
+
+async function cargarRoutes(){
+  var c=document.getElementById('routes-content');
+  c.innerHTML='<div class="loading">Cargando rutas...</div>';
+  try{
+    var r=await fetch('/api/routes');
+    var raw=await r.json();
+    // P2: shape nuevo {"routes":[...],"rows":N} (antes array raro [routes,{rows}])
+    var data=(raw&&raw.routes)?raw.routes:(Array.isArray(raw)&&Array.isArray(raw[0])?raw[0]:(Array.isArray(raw)?raw:[]));
+    if(!data||data.length===0){
+      c.innerHTML='<div class="empty-state"><div class="empty-icon">🗺️</div><div class="empty-title">No hay rutas</div><div class="empty-action"><button class="btn-primary" onclick="mostrarAddRoute()">+ Create Route</button></div></div>';
+      return;
+    }
+    var html='<div class="table-wrap"><table><thead><tr>'+
+      '<th>Destination</th><th>Gateway</th><th>Interface</th><th>Metric</th><th></th>'+
+    '</tr></thead><tbody>';
+    for(var i=0;i<data.length;i++){
+      var x = parseRawRoute(data[i].raw||'');
+      // P2: la ruta default NO tiene boton de borrar (backend la prohibe;
+      // antes mostraba 🗑 que SIEMPRE fallaba con "dst invalido: default")
+      var acc = x.isDefault
+        ? '<span class="tx-muted">MWAN</span>'
+        : '<button class="btn-icon-danger" onclick="eliminarRoute(\''+escHtml(x.destination)+'\',\''+escHtml(x.iface)+'\')" title="Delete route">🗑</button>';
+      html+='<tr><td><code>'+escHtml(x.destination)+'</code></td><td>'+escHtml(x.gateway)+'</td><td><span class="tx-code">'+escHtml(x.iface)+'</span></td><td>'+escHtml(x.metric)+'</td>'+
+        '<td class="action-cell">'+acc+'</td></tr>';
+    }
+    html+='</tbody></table></div>';
+    c.innerHTML=html;
+  }catch(e){
+    c.innerHTML='<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">Connection error</div><div class="empty-desc">'+e.message+'</div></div>';
+  }
+}
+
+function mostrarAddRoute(){
+  zModal.show('add-route-modal','➕ Add Route',addRouteForm(),'Crear',crearRoute,{size:'lg',cols:2});
+  setTimeout(function(){ cargarInterfacesRoute(); }, 100);
+}
+
+function addRouteForm(){
+  return '<div class="form-group"><label>Destination <span class="required">*</span></label>'+
+    '<input type="text" id="route-dest" class="form-input" placeholder="e.g. 192.168.100.0/24" required>'+
+    '<span class="hint">Network with CIDR (e.g. 10.0.0.0/24). La default route se gestiona desde MWAN (0.0.0.0/0 está prohibida aquí)</span></div>'+
+    '<div class="form-group"><label>Gateway</label>'+
+    '<input type="text" id="route-gw" class="form-input" placeholder="e.g. 192.168.1.1 (leave empty for direct route)">'+
+    '<span class="hint">Next-hop IP address</span></div>'+
+    '<div class="form-group"><label>Interface <span class="required">*</span></label>'+
+    '<select id="route-iface" class="form-input"></select>'+
+    '<span class="hint">Output interface</span></div>'+
+    '<div class="form-group"><label>Metric</label>'+
+    '<input type="number" id="route-metric" class="form-input" placeholder="e.g. 100 (optional)" min="1" max="9999">'+
+    '<span class="hint">Lower value = higher priority</span></div>';
+}
+
+function cargarInterfacesRoute(){
+  var sel=document.getElementById('route-iface');
+  if(!sel)return;
+  sel.innerHTML='<option value="">Select interface...</option>';
+  fetch('/api/interfaces').then(function(r){return r.json();}).then(function(data){
+    if(!data||!data.length)return;
+    for(var i=0;i<data.length;i++){
+      var opt=document.createElement('option');
+      opt.value=data[i].name;
+      opt.textContent=data[i].name+(data[i].mac?' ('+data[i].mac+')':'');
+      sel.appendChild(opt);
+    }
+  }).catch(function(){});
+}
+
+async function crearRoute(){
+  var dest=document.getElementById('route-dest').value.trim();
+  var gw=document.getElementById('route-gw').value.trim();
+  var iface=document.getElementById('route-iface').value;
+  var metric=document.getElementById('route-metric').value.trim();
+  if(!dest||!iface){
+    zModal.alert('Destination and Interface are required.');
+    return;
+  }
+  try{
+    var body={destination:dest,gateway:gw,iface:iface,metric:metric};
+    var r=await fetch('/api/routes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    var data=await r.json();
+    if(data.error){
+      zModal.alert('Error: '+data.error);
+      return;
+    }
+    zModal.close();
+    cargarRoutes();
+  }catch(e){
+    zModal.alert('Connection error: '+e.message);
+  }
+}
+
+async function eliminarRoute(dest,iface){
+  if(!confirm('Delete route '+dest+' via '+iface+'?'))return;
+  try{
+    var r=await fetch('/api/routes/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({destination:dest,iface:iface})});
+    var data=await r.json();
+    if(data.error){
+      zModal.alert('Error: '+data.error);
+      return;
+    }
+    cargarRoutes();
+  }catch(e){
+    zModal.alert('Connection error: '+e.message);
+  }
+}
+
+window.mostrarAddRoute = mostrarAddRoute;
+window.cargarInterfacesRoute = cargarInterfacesRoute;
+window.crearRoute = crearRoute;
+window.eliminarRoute = eliminarRoute;
+
+/* ── ARP (de ip-arp.html) ── */
+function loadARP(){
+  fetch('/api/arp').then(function(r){ return r.json() }).then(function(raw){
+    var data = Array.isArray(raw) && Array.isArray(raw[0]) ? raw[0] : (Array.isArray(raw) ? raw : []);
+    var tbody = document.getElementById('arp-tbody');
+    if(!data || data.length===0){ tbody.innerHTML = '<tr><td colspan="4" class="empty">Sin entradas ARP</td></tr>'; return; }
+    tbody.innerHTML = data.map(function(a){
+      return '<tr>' +
+        '<td>'+escHtml(a.address||'')+'</td>' +
+        '<td style="font-family:monospace">'+escHtml(a.lladdr||'')+'</td>' +
+        '<td>'+escHtml(a.ifname||'')+'</td>' +
+        '<td>'+getStateBadge(a.state)+'</td>' +
+        '</tr>';
+    }).join('');
+  })['catch'](function(e){ console.error("arp err",e); });
+}
+function getStateBadge(s){
+  if(!s) return '<span style="color:#94a3b8">unknown</span>';
+  s = s.toUpperCase();
+  var c = (s==='REACHABLE'||s==='PERMANENT')?'#22c55e':(s==='STALE'||s==='DELAY')?'#f59e0b':(s==='FAILED'||s==='INCOMPLETE')?'#ef4444':'#60a5fa';
+  return '<span style="color:'+c+';font-weight:600">'+escHtml(s)+'</span>';
+}
+
+/* ── DHCP LEASES (de ip-dhcp-leases.html) ── */
+var _leases = [];
+var _sortIpAsc = true;
+
+function ipToNum(ip){
+  var p = String(ip||'').split('.');
+  if(p.length !== 4) return -1;
+  return (+p[0]*16777216) + (+p[1]*65536) + (+p[2]*256) + (+p[3]);
+}
+
+function renderLeases(){
+  var c = document.getElementById('dhcp-leases-content');
+  if(!c) return;
+  var q = (document.getElementById('lease-search') ? document.getElementById('lease-search').value : '').trim().toLowerCase();
+  var list = _leases;
+  if(q){
+    list = list.filter(function(l){
+      return (l.ip||'').toLowerCase().indexOf(q) >= 0 ||
+             (l.mac||'').toLowerCase().indexOf(q) >= 0 ||
+             (l.hostname||'').toLowerCase().indexOf(q) >= 0;
+    });
+  }
+  // Sort por IP: click en el header alterna asc/desc; por defecto asc
+  list = list.slice().sort(function(a,b){ return (ipToNum(a.ip) - ipToNum(b.ip)) * (_sortIpAsc ? 1 : -1); });
+
+  if(list.length === 0){
+    c.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">'+(q ? 'Sin resultados para "'+escHtml(q)+'"' : 'No hay leases activos')+'</div></div>';
+    return;
+  }
+  var rows = '';
+  var now = Math.floor(Date.now() / 1000);
+  for(var i=0;i<list.length;i++){
+    var l = list[i];
+    var expiresRaw = l.expires || l.expires_at || l.lease_end || l.remaining || '0';
+    var expiresNum = parseInt(expiresRaw);
+    var expiresText = '—';
+    if(expiresNum === 0) expiresText = '∞ (permanente)';
+    else if(expiresNum > now){
+      var secs = expiresNum - now;
+      if(secs < 60) expiresText = secs + 's';
+      else if(secs < 3600) expiresText = Math.floor(secs/60) + 'm';
+      else if(secs < 86400) expiresText = Math.floor(secs/3600) + 'h ' + Math.floor((secs%3600)/60) + 'm';
+      else expiresText = Math.floor(secs/86400) + 'd ' + Math.floor((secs%86400)/3600) + 'h';
+    } else expiresText = '<span style="color:var(--accent-red)">expirado</span>';
+    rows += '<tr>'+
+      '<td>'+escHtml(l.ip||l.address||'')+'</td>'+
+      '<td>'+escHtml(l.mac||l.mac_address||'')+'</td>'+
+      '<td>'+(l.hostname ? escHtml(l.hostname) : '<span class="text-muted">—</span>')+'</td>'+
+      '<td>'+expiresText+'</td>'+
+    '</tr>';
+  }
+  c.innerHTML = '<div class="table-wrap"><table>'+
+    '<tr><th style="cursor:pointer" onclick="toggleSortIp()" title="Ordenar por IP">IP '+( _sortIpAsc ? '▲' : '▼')+'</th><th>MAC</th><th>HOSTNAME</th><th>EXPIRES</th></tr>'+
+    rows+'</table></div>'+
+    '<div class="text-muted" style="margin-top:0.4rem;font-size:0.8rem">'+list.length+' / '+_leases.length+' leases</div>';
+}
+
+function toggleSortIp(){
+  _sortIpAsc = !_sortIpAsc;
+  renderLeases();
+}
+window.toggleSortIp = toggleSortIp;
+
+function cargarDhcpLeases(){
+  var c = document.getElementById('dhcp-leases-content');
+  if(!c) return;
+  var ctrl = new AbortController();
+  var tid = setTimeout(function(){ctrl.abort();},10000);
+  fetch("/api/dhcp-leases?_="+Date.now(),{signal:ctrl.signal})
+    .then(function(r){return r.json()})
+    .then(function(d){
+      clearTimeout(tid);
+      // El API devuelve [entries, {rows:N}]
+      var leases = Array.isArray(d) && Array.isArray(d[0]) ? d[0] : (Array.isArray(d) ? d : []);
+      _leases = leases;
+      renderLeases();
+    })
+    .catch(function(e){
+      clearTimeout(tid);
+      c.innerHTML = '<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">Error</div><div class="empty-desc">'+(e.message||'timeout')+'</div></div>';
+    });
+}
+window.cargarDhcpLeases = cargarDhcpLeases;
+window.renderLeases = renderLeases;
+
+/* ── POOLS (de ip-pools.html) ── */
+function cargarPools(){
+  apiFetch('/api/pools')
+    .then(function(data){
+      var list = data[0] || [];
+      var tbody = document.getElementById('pools-content');
+      if(list.length === 0){
+        tbody.innerHTML = '<div class="page-empty">No hay pools DHCP configurados</div>';
+        return;
+      }
+      var rows = '<div class="table-wrap"><table><tr><th>INTERFACE</th><th>IP INICIAL</th><th>IP FINAL</th><th>LEASE</th><th>ACCIONES</th></tr>';
+      for(var i=0;i<list.length;i++){
+        var p = list[i];
+        var iface = (p.interface || '-').split('@')[0];
+        rows += '<tr>'+
+          '<td><span class="tx-mono">' + escHtml(iface) + '</span></td>'+
+          '<td class="tx-mono tx-weight-600" style="color:var(--accent-cyan)">' + escHtml(p.start) + '</td>'+
+          '<td class="tx-mono tx-weight-600" style="color:var(--accent-cyan)">' + escHtml(p.end) + '</td>'+
+          '<td class="tx-mono">' + escHtml(p.lease || '—') + '</td>'+
+          '<td><button class="btn-ghost btn-sm" onclick="editarPool(\'' + escHtml(p.start.replace(/'/g,"\\'")) + '\',\'' + escHtml(p.end.replace(/'/g,"\\'")) + '\',\'' + escHtml(iface.replace(/'/g,"\\'")) + '\',\'' + escHtml((p.lease||'12h').replace(/'/g,"\\'")) + '\')" title="Editar pool">✏️ Editar</button> ' +
+              '<button class="btn-icon-danger" onclick="eliminarPool(\'' + escHtml(p.start.replace(/'/g,"\\'")) + '\')" title="Eliminar pool">🗑</button></td>'+
+        '</tr>';
+      }
+      rows += '</table></div>';
+      tbody.innerHTML = rows;
+    })
+    ['catch'](function(){
+      document.getElementById('pools-content').innerHTML = '<div class="page-empty">Error cargando pools</div>';
+    });
+}
+
+window.mostrarAddPool = function(){
+  var html =
+    '<div class="span-2"><div class="form-group"><label class="form-label">IP Inicial *</label><input id="pool-start" class="form-input" type="text" placeholder="192.168.10.200" style="font-family:monospace"/><small class="form-comment">Primera IP del rango</small></div></div>'+
+    '<div class="span-2"><div class="form-group"><label class="form-label">IP Final *</label><input id="pool-end" class="form-input" type="text" placeholder="192.168.10.254" style="font-family:monospace"/><small class="form-comment">Última IP del rango</small></div></div>'+
+    '<div class="form-group"><label class="form-label">Interface</label><select id="pool-iface" class="form-input" style="font-family:monospace"><option value="">-- Sin interfaz --</option></select><small class="form-comment">Interface donde se sirve DHCP</small></div>'+
+    '<div class="form-group"><label class="form-label">Lease</label><input id="pool-lease" class="form-input" type="text" placeholder="12h" style="font-family:monospace"/><small class="form-comment">Tiempo de concesión (12h, 1d, etc)</small></div>';
+  zModal.show('add-pool-modal', 'Add Pool DHCP', html, 'Guardar', function(){
+    var start = document.getElementById('pool-start').value.trim();
+    var end = document.getElementById('pool-end').value.trim();
+    var iface = document.getElementById('pool-iface').value.trim().split('@')[0];
+    var lease = document.getElementById('pool-lease').value.trim() || '12h';
+    if(!start || !end){ alert('IP Inicial y IP Final son requeridas'); return; }
+    fetch('/api/pools', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({start:start, end:end, interface:iface, lease:lease})})
+      .then(function(r){
+        if(!r.ok){ r.text().then(function(t){ alert('Error: '+t); }); return; }
+        zModal.close('add-pool-modal');
+        cargarPools();
+      })['catch'](function(e){
+        zModal.close('add-pool-modal');
+        alert('Error de conexion: '+(e.message||'timeout'));
+      });
+  }, {size:'lg', cols:2});
+  // fetch interfaces para llenar el select
+  fetch('/api/interfaces')
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+      var sel = document.getElementById('pool-iface');
+      if(!sel) return;
+      var opts = '<option value="">-- Sin interfaz --</option>';
+      for(var i=0;i<data.length;i++){
+        var d = data[i];
+        if(d.type === 'loopback' || d.type === 'wireguard' || d.type === 'bridge' || d.type === 'other' || d.type === 'ppp') continue;
+        opts += '<option value="'+d.name+'">'+d.name+' ('+d.type+')</option>';
+      }
+      sel.innerHTML = opts;
+    })['catch'](function(){});
+};
+
+window.editarPool = function(start, end, iface, lease){
+  var html =
+    '<div class="span-2"><div class="form-group"><label class="form-label">IP Inicial (fija, identifica el pool)</label><input id="pool-start" class="form-input" type="text" value="'+escHtml(start)+'" style="font-family:monospace" disabled/><small class="form-comment">No se puede cambiar — identifica el pool</small></div></div>'+
+    '<div class="span-2"><div class="form-group"><label class="form-label">IP Final *</label><input id="pool-end" class="form-input" type="text" value="'+escHtml(end)+'" style="font-family:monospace"/><small class="form-comment">Última IP del rango</small></div></div>'+
+    '<div class="form-group"><label class="form-label">Interface</label><select id="pool-iface" class="form-input" style="font-family:monospace"><option value="'+escHtml(iface)+'">'+escHtml(iface)+'</option></select><small class="form-comment">Interface donde se sirve DHCP</small></div>'+
+    '<div class="form-group"><label class="form-label">Lease</label><input id="pool-lease" class="form-input" type="text" value="'+escHtml(lease)+'" style="font-family:monospace"/><small class="form-comment">Tiempo de concesión (12h, 1d, etc)</small></div>';
+  zModal.show('edit-pool-modal', 'Editar Pool DHCP', html, 'Guardar', function(){
+    var nEnd = document.getElementById('pool-end').value.trim();
+    var nIface = document.getElementById('pool-iface').value.trim().split('@')[0];
+    var nLease = document.getElementById('pool-lease').value.trim() || '12h';
+    if(!nEnd){ alert('IP Final es requerida'); return; }
+    fetch('/api/pools/update', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({start:start, end:nEnd, interface:nIface, lease:nLease})})
+      .then(function(r){
+        if(!r.ok){ r.text().then(function(t){ alert('Error: '+t); }); return; }
+        zModal.close('edit-pool-modal');
+        cargarPools();
+      })['catch'](function(e){
+        zModal.close('edit-pool-modal');
+        alert('Error de conexion: '+(e.message||'timeout'));
+      });
+  }, {size:'lg', cols:2});
+  // fetch interfaces para el select (preselecciona la actual)
+  fetch('/api/interfaces')
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+      var sel = document.getElementById('pool-iface');
+      if(!sel) return;
+      var opts = '<option value="">-- Sin interfaz --</option>';
+      for(var i=0;i<data.length;i++){
+        var d = data[i];
+        if(d.type === 'loopback' || d.type === 'wireguard' || d.type === 'bridge' || d.type === 'other' || d.type === 'ppp') continue;
+        var selAttr = (d.name === iface) ? ' selected' : '';
+        opts += '<option value="'+d.name+'"'+selAttr+'>'+d.name+' ('+d.type+')</option>';
+      }
+      sel.innerHTML = opts;
+    })['catch'](function(){});
+};
+
+window.eliminarPool = function(start){
+  fetch('/api/pools', {method:'DELETE', headers:{'Content-Type':'application/json'}, body:JSON.stringify({start:start})})
+    .then(function(r){
+      if(!r.ok){ r.text().then(function(t){ alert('Error: '+t); }); return; }
+      cargarPools();
+    })
+    ['catch'](function(e){});
+};
+
+/* ── ADFILTRO (reemplaza la antigua subpagina DNS: 2026-09-29) ──
+   Backend: /api/adfiltro/{status,blocked,config,mode,lists,domains,update,restore}
+   Toda la logica esta documentada en docs/ADFILTRO.md */
+var AF_CFG = { mode: 'opcional', dns_off: [], whitelist: [], blacklist: [] };
+
+function afFetch(metodo, ruta, cuerpo, cb){
+  var opt = { method: metodo, headers: {'Content-Type':'application/json'} };
+  if(cuerpo) opt.body = JSON.stringify(cuerpo);
+  fetch('/api/adfiltro'+ruta, opt)
+    .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+    .then(function(x){ cb(x.ok, x.d); })
+    .catch(function(e){ cb(false, {error:(e.message||'error de conexion')}); });
+}
+
+function afPasos(d){
+  var el = document.getElementById('afPasos');
+  if(!el) return;
+  if(d && d.pasos && d.pasos.length){
+    el.innerHTML = '✔ ' + d.pasos.map(function(p){ return escHtml(p); }).join('\n✔ ');
+  } else if(d && d.error){
+    el.innerHTML = '<span style="color:#ef4444">✘ ' + escHtml(typeof d.error === 'string' ? d.error : JSON.stringify(d.error)) + '</span>';
+  }
+}
+
+function afLocalDate(ep){
+  if(!ep) return '—';
+  var d = new Date(ep*1000);
+  return d.toISOString().replace('T',' ').replace(/\..*/,'').replace('Z',' UTC');
+}
+
+function afEstado(){
+  afFetch('GET', '/status', null, function(ok, d){
+    var el = document.getElementById('afEstado');
+    if(!ok){ el.innerHTML = '<span style="color:#ef4444">Error: ' + escHtml(d.error||'') + '</span>'; return; }
+    AF_CFG.mode = d.mode; AF_CFG.dns_off = (d.dns_entregado && d.dns_entregado.publicos_config) || [];
+    AF_CFG.whitelist = d.whitelist || []; AF_CFG.blacklist = d.blacklist || [];
+    var modoTxt = {off:'Desactivado', opcional:'Opcional', forzado:'Forzado'}[d.mode] || d.mode;
+    el.innerHTML =
+      'Modo: <b style="color:#e68a2e">' + escHtml(modoTxt) + '</b> · zonas cargadas: <b>' + d.zonas_cargadas + '</b>' +
+      ' · RAM unbound: <b>' + Math.round((d.unbound_rss_kb||0)/1024) + ' MB</b>' +
+      ' · unbound responde: ' + (d.unbound_selftest ? '<span style="color:#22c55e">✔</span>' : '<span style="color:#ef4444">✘</span>') + '\n' +
+      'Última actualización: ' + escHtml(d.ultima_actualizacion || '—') + '\n' +
+      'Alcance: hotspot <b>' + escHtml(d.alcance.hotspot_subnet) + '</b> + PPPoE <b>' + escHtml(d.alcance.pppoe_subnet) + '</b> · ' +
+      '<span style="color:#22c55e">WireGuard y LAN excluidos</span>';
+    el.style.whiteSpace = 'pre-wrap';
+    // radios + campos
+    var radios = document.getElementsByName('afMode');
+    for(var i=0;i<radios.length;i++) radios[i].checked = (radios[i].value === d.mode);
+    var dns = document.getElementById('afDnsActual');
+    if(dns) dns.textContent = 'Recibiendo ahora → hotspot: ' + (d.dns_entregado.hotspot||'—') + ' · PPPoE: ' + (d.dns_entregado.pppoe||'—');
+    var inp = document.getElementById('afDnsOff');
+    if(inp) inp.value = (AF_CFG.dns_off || []).join(',');
+    var chk = document.getElementById('afLogBlocked');
+    if(chk) chk.checked = !!d.log_blocked;
+    var au = document.getElementById('afAutoUpdate');
+    if(au) au.checked = !!d.auto_update;
+    var iv = document.getElementById('afIntervalo');
+    if(iv) iv.value = d.update_interval_h || 168;
+    var px = document.getElementById('afAutoProx');
+    if(px) px.textContent = d.auto_update ? ('Próxima actualización: ' + afLocalDate(d.proxima_actualizacion_epoch)) : 'Actualización automática desactivada';
+    afListas(d.listas || []);
+    afDominiosUI();
+    afBloqueos();
+  });
+}
+
+function afSetMode(){
+  var radios = document.getElementsByName('afMode');
+  var modo = null;
+  for(var i=0;i<radios.length;i++) if(radios[i].checked) modo = radios[i].value;
+  if(!modo){ return; }
+  if(!confirm('Aplicar el modo "'+modo+'"? Se recarga unbound (el DNS se corta menos de 1 segundo).')) return;
+  var msg = document.getElementById('afModeMsg');
+  msg.innerHTML = '<span style="color:#888">Aplicando…</span>';
+  afFetch('POST', '/mode', {mode: modo}, function(ok, d){
+    msg.innerHTML = ok ? '<span style="color:#22c55e">✔ aplicado</span>' : '<span style="color:#ef4444">✘ error</span>';
+    afPasos(d); afEstado();
+  });
+}
+
+function afGuardarDns(){
+  var txt = (document.getElementById('afDnsOff').value || '');
+  var ips = txt.split(',').map(function(s){ return s.trim(); }).filter(function(s){ return s.length; });
+  if(!ips.length){ alert('Indica al menos una IP'); return; }
+  var msg = document.getElementById('afDnsMsg');
+  msg.innerHTML = '<span style="color:#888">Guardando…</span>';
+  afFetch('POST', '/mode', {mode: AF_CFG.mode, dns_off: ips}, function(ok, d){
+    msg.innerHTML = ok ? '<span style="color:#22c55e">✔ guardado</span>' : '<span style="color:#ef4444">✘ ' + escHtml(d.error||'') + '</span>';
+    afPasos(d); afEstado();
+  });
+}
+
+function afListas(listas){
+  var tb = document.getElementById('afListas');
+  if(!tb) return;
+  if(!listas.length){ tb.innerHTML = '<tr><td colspan="5" class="page-empty">Sin listas</td></tr>'; return; }
+  var h = '';
+  for(var i=0;i<listas.length;i++){
+    var l = listas[i];
+    h += '<tr>' +
+      '<td><b>' + escHtml(l.name) + '</b><div style="font-size:11px;color:#6b7280">' + escHtml(l.url) + '</div></td>' +
+      '<td>' + (l.rules||0) + '</td>' +
+      '<td><input type="checkbox" ' + (l.enabled ? 'checked' : '') + ' onchange="afToggleLista(\'' + escHtml(l.name) + '\', this.checked)"></td>' +
+      '<td style="font-size:12px">' + escHtml(l.last_update || '—') + '</td>' +
+      '<td><button class="btn" onclick="afActualizar(\'' + escHtml(l.name) + '\')" style="background:#2563eb;color:#fff;padding:4px 10px;border:none;border-radius:5px;cursor:pointer">⟳</button></td>' +
+    '</tr>';
+  }
+  tb.innerHTML = h;
+}
+
+function afToggleLista(nombre, activa){
+  var msg = document.getElementById('afListasMsg');
+  msg.textContent = 'Aplicando…';
+  afFetch('POST', '/lists', {name: nombre, enabled: activa}, function(ok, d){
+    msg.textContent = ok ? '✔ lista actualizada' : ('✘ ' + (d.error||'error'));
+    afPasos(d); afEstado();
+  });
+}
+
+function afAddLista(){
+  var n = (document.getElementById('afListaNombre').value||'').trim();
+  var u = (document.getElementById('afListaUrl').value||'').trim();
+  if(!n || !u){ alert('Nombre y URL son requeridos'); return; }
+  var msg = document.getElementById('afListasMsg');
+  msg.textContent = 'Añadiendo y aplicando…';
+  afFetch('POST', '/lists', {name:n, url:u, enabled:true}, function(ok, d){
+    msg.textContent = ok ? '✔ lista añadida' : ('✘ ' + (d.error||'error'));
+    afPasos(d);
+    document.getElementById('afListaNombre').value = ''; document.getElementById('afListaUrl').value = '';
+    afEstado();
+  });
+}
+
+function afActualizar(nombre){
+  var msg = document.getElementById('afListasMsg');
+  msg.textContent = nombre ? ('Actualizando ' + nombre + '…') : 'Actualizando todas las listas activas…';
+  afFetch('POST', '/update', nombre ? {name:nombre} : {}, function(ok, d){
+    if(ok && d.listas){
+      msg.textContent = d.listas.map(function(l){ return (l.ok ? '✔ ' : '✘ ') + l.name + ' (' + (l.ok ? l.rules + ' reglas' : (l.error||'')) + ')'; }).join('\n');
+    } else { msg.textContent = '✘ ' + (d.error||'error'); }
+    afPasos(d); afEstado();
+  });
+}
+
+function afDominiosUI(){
+  var wl = document.getElementById('afWhitelist'), bl = document.getElementById('afBlacklist');
+  if(wl) wl.innerHTML = AF_CFG.whitelist.length ? AF_CFG.whitelist.map(function(d){
+    return escHtml(d) + ' <a href="#" onclick="afQuitarDominio(\'whitelist\',\'' + escHtml(d) + '\');return false" style="color:#ef4444">✕</a>'; }).join('<br>') : '—';
+  if(bl) bl.innerHTML = AF_CFG.blacklist.length ? AF_CFG.blacklist.map(function(d){
+    return escHtml(d) + ' <a href="#" onclick="afQuitarDominio(\'blacklist\',\'' + escHtml(d) + '\');return false" style="color:#ef4444">✕</a>'; }).join('<br>') : '—';
+}
+
+function afAddDominio(lista){
+  var inp = document.getElementById(lista === 'whitelist' ? 'afWlDom' : 'afBlDom');
+  var dom = (inp.value||'').trim();
+  if(!dom){ alert('Escribe un dominio'); return; }
+  var msg = document.getElementById('afDomMsg');
+  msg.textContent = 'Aplicando…';
+  afFetch('POST', '/domains', {list: lista, action: 'add', domain: dom}, function(ok, d){
+    msg.textContent = ok ? ('✔ ' + dom + ' → ' + lista) : ('✘ ' + (d.error||'error'));
+    inp.value = ''; afPasos(d); afEstado();
+  });
+}
+
+function afQuitarDominio(lista, dom){
+  if(!confirm('Quitar ' + dom + ' de ' + lista + '?')) return;
+  var msg = document.getElementById('afDomMsg');
+  afFetch('POST', '/domains', {list: lista, action: 'remove', domain: dom}, function(ok, d){
+    msg.textContent = ok ? ('✔ ' + dom + ' quitado de ' + lista) : ('✘ ' + (d.error||'error'));
+    afPasos(d); afEstado();
+  });
+}
+
+function afGuardarLog(){
+  var on = document.getElementById('afLogBlocked').checked;
+  var msg = document.getElementById('afModeMsg');
+  msg.innerHTML = '<span style="color:#888">Aplicando…</span>';
+  afFetch('POST', '/mode', {mode: AF_CFG.mode, log_blocked: on}, function(ok, d){
+    msg.innerHTML = ok ? '<span style="color:#22c55e">✔ registro ' + (on ? 'activado' : 'desactivado') + '</span>' : '<span style="color:#ef4444">✘ error</span>';
+    afPasos(d); afEstado();
+  });
+}
+
+function afBloqueos(){
+  afFetch('GET', '/blocked', null, function(ok, d){
+    var m = document.getElementById('afMetricas'), tb = document.getElementById('afTop');
+    if(!ok){ m.innerHTML = '<span style="color:#ef4444">Error: ' + escHtml(d.error||'') + '</span>'; return; }
+    m.innerHTML =
+      'Bloqueos desde ' + afLocalDate(d.desde_epoch) + ': <b>' + d.total_bloqueos + '</b>' +
+      ' · hotspot <b>' + d.hotspot + '</b> · PPPoE <b>' + d.pppoe + '</b> · ' +
+      'otros <b style="color:' + (d.otros ? '#ef4444' : '#22c55e') + '">' + d.otros + '</b>' +
+      ' · dominios distintos <b>' + d.dominios_distintos + '</b>\n' +
+      'Log: ' + Math.round((d.log_bytes||0)/1024) + ' kB de ' + d.log_max_mb + ' MB · truncados: ' + d.truncados +
+      (d.log_activo ? '' : ' · <span style="color:#f59e0b">registro desactivado</span>');
+    m.style.whiteSpace = 'pre-wrap';
+    if(!d.top || !d.top.length){ tb.innerHTML = '<tr><td colspan="3" class="page-empty">Sin bloqueos registrados</td></tr>'; return; }
+    tb.innerHTML = d.top.map(function(t){
+      return '<tr><td style="font-family:var(--font-mono)">' + escHtml(t.dominio) + '</td><td>' + t.hits + '</td><td style="font-family:var(--font-mono)">' + escHtml(t.cliente||'—') + '</td></tr>';
+    }).join('');
+  });
+}
+
+function afGuardarAuto(){
+  var on = document.getElementById('afAutoUpdate').checked;
+  var h = parseInt(document.getElementById('afIntervalo').value || '168', 10);
+  if(isNaN(h) || h < 1){ alert('Intervalo inválido (horas)'); return; }
+  var msg = document.getElementById('afAutoMsg');
+  msg.innerHTML = '<span style="color:#888">Guardando…</span>';
+  afFetch('POST', '/mode', {mode: AF_CFG.mode, auto_update: on, update_interval_h: h}, function(ok, d){
+    msg.innerHTML = ok ? '<span style="color:#22c55e">✔ guardado</span>' : '<span style="color:#ef4444">✘ ' + escHtml(d.error||'') + '</span>';
+    afPasos(d); afEstado();
+  });
+}
+
+function cargarAdFiltro(){
+  afEstado();
+}
+
+window.afSetMode = afSetMode; window.afGuardarDns = afGuardarDns; window.afAddLista = afAddLista;
+window.afToggleLista = afToggleLista; window.afActualizar = afActualizar; window.afAddDominio = afAddDominio;
+window.afQuitarDominio = afQuitarDominio; window.afGuardarLog = afGuardarLog; window.afBloqueos = afBloqueos;
+window.afGuardarAuto = afGuardarAuto; window.cargarAdFiltro = cargarAdFiltro;
+
+
+/* ── REMOTE (de ip-remote.html) ── */
+function loadRemote(){
+  fetch('/api/ip/remote').then(function(r){ return r.json(); }).then(function(d){
+    document.getElementById('remoteIp').value = d.ip || '';
+    if(document.getElementById('remoteDestPort')) document.getElementById('remoteDestPort').value = d.port || 80;
+    document.getElementById('remotePort').value = (d.router_port || 8082) + ' / 443';
+    var st = document.getElementById('remoteState');
+    if(d.ip){
+      var p = d.port || 80;
+      var extra = (p == 80) ? ' · <b>443</b> → <b>'+d.ip+':443</b>' : '';
+      st.innerHTML = '<span style="color:#22c55e">✅ Activo:</span> <b>'+(d.router_port||8082)+'</b> → <b>'+d.ip+':'+p+'</b>'+extra;
+    } else {
+      st.innerHTML = '<span style="color:#888">⏸ Inactivo — no hay IP configurada</span>';
+    }
+  });
+}
+function applyRemote(){
+  var ip = document.getElementById('remoteIp').value.trim();
+  if(!ip){ document.getElementById('remoteStatus').innerHTML = '<span style="color:#ef4444">Ingresa una IP</span>'; return; }
+  var port = document.getElementById('remoteDestPort') ? document.getElementById('remoteDestPort').value.trim() : '80';
+  if(!port) port = '80';
+  var st = document.getElementById('remoteStatus');
+  st.innerHTML = '<span style="color:#888">Aplicando...</span>';
+  fetch('/api/ip/remote', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ip:ip, port:port})})
+  .then(function(r){ return r.json(); })
+  .then(function(d){
+    if(d.status === 'ok'){
+      st.innerHTML = '<span style="color:#22c55e">✅ Aplicado — Puerto '+(d.router_port||8082)+' → '+d.ip+':'+d.port+'</span>';
+      loadRemote();
+    } else {
+      st.innerHTML = '<span style="color:#ef4444">Error: '+(d.error||d.detail||'desconocido')+'</span>';
+    }
+  })
+  .catch(function(e){
+    st.innerHTML = '<span style="color:#ef4444">Error de conexion: '+e.message+'</span>';
+  });
+}
+function disableRemote(){
+  if(!window.confirm('Desactivar el acceso remoto? Se eliminan las reglas nft 8082/443.')) return;
+  var st = document.getElementById('remoteStatus');
+  st.innerHTML = '<span style="color:#888">Desactivando...</span>';
+  fetch('/api/ip/remote', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ip:''})})
+  .then(function(r){ return r.json(); })
+  .then(function(d){
+    if(d.status === 'ok'){
+      st.innerHTML = '<span style="color:#22c55e">✅ Desactivado — reglas nft eliminadas</span>';
+      loadRemote();
+    } else {
+      st.innerHTML = '<span style="color:#ef4444">Error: '+(d.error||'desconocido')+'</span>';
+    }
+  })
+  .catch(function(e){
+    st.innerHTML = '<span style="color:#ef4444">Error de conexion: '+e.message+'</span>';
+  });
+}
+
+tabIP('addresses');
+</script>

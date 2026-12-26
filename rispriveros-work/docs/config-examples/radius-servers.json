@@ -1,0 +1,13 @@
+[
+  {
+    "name": "radius-main",
+    "type": "auth",
+    "ip": "161.97.67.63",
+    "authPort": 1812,
+    "acctPort": 1813,
+    "secret": "***",
+    "timeout": 6,
+    "retries": 2,
+    "status": "up"
+  }
+]

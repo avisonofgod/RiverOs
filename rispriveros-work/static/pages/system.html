@@ -1,0 +1,537 @@
+<div class="page-header">
+  <h3 class="page-title">⚙️ System</h3>
+  <div style="display:flex;gap:0.5rem">
+    <button class="btn-primary" onclick="cargarTodoSys()">⟳ Refrescar</button>
+  </div>
+</div>
+
+<!-- TABS: solo en navbar inferior (subnav) -->
+
+<!-- SECCION GENERAL -->
+<div id="sec-sys-general" class="sys-sec">
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.75rem;margin-bottom:1.5rem">
+    <div class="card stat" style="padding:1rem">
+      <div class="l">Hostname</div>
+      <div class="v" style="font-family:monospace;font-size:1.1rem;color:var(--accent-blue)" id="identity-name">--</div>
+    </div>
+    <div class="card stat" style="padding:1rem">
+      <div class="l">Version</div>
+      <div class="v" style="font-family:monospace;font-size:1rem;color:var(--accent-green)" id="identity-version">--</div>
+    </div>
+    <div class="card stat" style="padding:1rem">
+      <div class="l">Uptime</div>
+      <div class="v" style="font-family:monospace;font-size:1rem;color:var(--accent-purple)" id="identity-uptime">--</div>
+    </div>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <tr>
+      <th>Key</th><th>Value</th>
+    </tr>
+    <tbody id="identity-tbody"><tr><td colspan="2" class="page-empty">Cargando...</td></tr></tbody>
+  </table>
+  </div>
+</div>
+
+<!-- SECCION USERS -->
+<div id="sec-sys-users" class="sys-sec" style="display:none">
+  <span class="text-muted">Cuentas con shell de login válido (/etc/passwd + estado en /etc/shadow)</span>
+  <div class="table-wrap">
+  <table>
+    <tr>
+      <th>Username</th><th>UID</th><th>Home</th><th>Shell</th><th>Password</th>
+    </tr>
+    <tbody id="users-tbody"><tr><td colspan="5" class="page-empty">Cargando...</td></tr></tbody>
+  </table>
+  </div>
+</div>
+
+<!-- SECCION SCRIPTS -->
+<div id="sec-sys-scripts" class="sys-sec" style="display:none">
+  <div style="display:flex;gap:0.5rem;padding:8px 0">
+    <button class="btn btn-primary" onclick="abrirAddScript()">+ Add Script</button>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <tr>
+      <th>Name</th><th>Path</th><th>Policy</th><th>Last Run</th><th>Run Count</th><th>Source</th><th></th>
+    </tr>
+    <tbody id="scripts-tbody"><tr><td colspan="7" class="page-empty">Cargando...</td></tr></tbody>
+  </table>
+  </div>
+</div>
+
+<!-- SECCION SCHEDULER -->
+<div id="sec-sys-scheduler" class="sys-sec" style="display:none">
+  <div style="display:flex;gap:0.5rem;padding:8px 0;align-items:center;flex-wrap:wrap">
+    <button class="btn-primary" onclick="abrirAddScheduler()">+ Agregar Tarea</button>
+    <span class="text-muted" style="font-size:0.8rem">Entradas reales de /etc/crontabs/root (gestión manual del crontab)</span>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <tr>
+      <th>Name</th><th>Start Time</th><th>Interval</th><th>On Event</th><th>Policy</th><th>Owner</th><th>Run Count</th><th>Status</th><th></th>
+    </tr>
+    <tbody id="scheduler-tbody"><tr><td colspan="9" class="page-empty">Cargando...</td></tr></tbody>
+  </table>
+  </div>
+</div>
+
+<!-- SECCION LOGS -->
+<div id="sec-sys-logs" class="sys-sec" style="display:none">
+  <div style="display:flex;gap:0.5rem;padding:8px 0">
+    <button class="btn-ghost" onclick="cargarLogs()">🔄 Refresh</button>
+  </div>
+  <div class="table-wrap">
+  <table style="width:100%;border-collapse:collapse;font-size:0.8rem">
+    <thead>
+      <tr style="border-bottom:1px solid #d1d5db">
+        <th style="text-align:left;padding:0.5rem 0.75rem;color:var(--clr-text-muted);font-weight:500;width:150px">Hora</th>
+        <th style="text-align:left;padding:0.5rem 0.75rem;color:var(--clr-text-muted);font-weight:500">Línea de log (syslog)</th>
+      </tr>
+    </thead>
+    <tbody id="syslog-tbody"><tr><td colspan="2" class="page-empty">Cargando...</td></tr></tbody>
+  </table>
+  </div>
+</div>
+
+<!-- SECCION FILES -->
+<div id="sec-sys-files" class="sys-sec" style="display:none">
+  <div class="card" style="margin-bottom:1rem;padding:1rem">
+    <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap">
+      <div style="font-weight:600">💾 Configuración (todos los componentes)</div>
+      <button class="btn-ghost btn-sm" onclick="exportarConfig()" title="Descarga Risp-config.json con todos los /etc/Risp/*.json">⬇ Exportar</button>
+      <button class="btn-ghost btn-sm" onclick="document.getElementById('import-file').click()" title="Restaura un Risp-config.json (respalda los actuales)">⬆ Importar</button>
+      <input type="file" id="import-file" accept=".json" style="display:none" onchange="importarConfig(this.files[0])"/>
+      <span class="text-muted" style="font-size:0.8rem">El import respalda cada archivo como .bak-&lt;timestamp&gt; antes de reemplazarlo</span>
+    </div>
+    <div id="cfg-msg" style="margin-top:0.5rem;font-size:0.85rem"></div>
+  </div>
+  <div class="card" style="margin-bottom:1rem;padding:1rem">
+    <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap">
+      <div style="font-weight:600">🔥 Portal Hotspot (static/hotspot)</div>
+      <button class="btn-ghost btn-sm" onclick="descargarHotspot()" title="Descarga hotspot.tar.gz">⬇ Descargar carpeta</button>
+      <button class="btn-ghost btn-sm" onclick="document.getElementById('hotspot-file').click()" title="Sube hotspot.tar.gz (respalda la actual)">⬆ Subir carpeta</button>
+      <input type="file" id="hotspot-file" accept=".gz,.tar,.tgz" style="display:none" onchange="subirHotspot(this.files[0])"/>
+      <span class="text-muted" style="font-size:0.8rem">La carpeta actual se respalda como hotspot.bak-&lt;timestamp&gt;</span>
+    </div>
+    <div id="hs-msg" style="margin-top:0.5rem;font-size:0.85rem"></div>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <tr>
+      <th>Archivo</th><th>Tamaño (bytes)</th>
+    </tr>
+    <tbody id="files-tbody"><tr><td colspan="2" class="page-empty">Cargando...</td></tr></tbody>
+  </table>
+  </div>
+</div>
+
+<style>
+.sys-sec { padding:12px; }
+</style>
+
+<script>
+// FUSION 2026-08-15: /system/general + /system/users + /system/scripts
+// + /system/scheduler + /system/logs + /system/files -> /system
+var SYS_TABS = [
+  {key:'general',   label:'General'},
+  {key:'users',     label:'Users'},
+  {key:'scripts',   label:'Scripts'},
+  {key:'scheduler', label:'Scheduler'},
+  {key:'logs',      label:'Logs sistema'},
+  {key:'files',     label:'Files'}
+];
+function renderSubnavSys(which){
+  renderSubnavTabs(SYS_TABS, which, 'tabSys');
+}
+window.renderSubnavSys = renderSubnavSys;
+
+function tabSys(which){
+  var secs = ['general','users','scripts','scheduler','logs','files'];
+  for(var i=0;i<secs.length;i++){
+    document.getElementById('sec-sys-'+secs[i]).style.display = secs[i]===which ? '' : 'none';
+  }
+  renderSubnavSys(which);
+  if(which==='general') cargarSystem();
+  if(which==='users') cargarUsers();
+  if(which==='scripts') cargarScripts();
+  if(which==='scheduler') cargarScheduler();
+  if(which==='logs') cargarLogs();
+  if(which==='files') cargarFiles();
+}
+function cargarTodoSys(){
+  cargarSystem(); cargarUsers(); cargarScripts(); cargarScheduler(); cargarLogs(); cargarFiles();
+}
+window.tabSys = tabSys;
+window.cargarTodoSys = cargarTodoSys;
+
+/* ── GENERAL (de system-identity.html) ── */
+function identityRow(x){
+  return '<tr>'+
+    '<td style="font-weight:500;color:var(--clr-text);font-family:monospace">'+escHtml(x.key)+'</td>'+
+    '<td style="font-family:monospace;color:var(--accent-blue);font-weight:500">'+escHtml(x.value)+'</td>'+
+  '</tr>';
+}
+window.renderIdentity = function(entries){ zTable.render('identity-tbody', entries, identityRow); };
+
+function cargarSystem(){
+  fetchT('/api/system')
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      document.getElementById('identity-name').textContent = d.hostname || '--';
+      document.getElementById('identity-version').textContent = d.version || '--';
+      document.getElementById('identity-uptime').textContent = d.uptime || '--';
+      window.renderIdentity([
+        {key:'kernel',      value:d.kernel || '--'},
+        {key:'architecture',value:d.arch || '--'},
+        {key:'cpu',         value:d.cpu_model || '--'},
+        {key:'cpu-cores',   value:d.cpu_cores || '--'},
+        {key:'CPU Load (5m)',value:d.load5 || '--'},
+        {key:'Total Memory', value:(d.mem_total_mb||'--')+' MB'},
+        {key:'Used Memory',  value:(d.mem_used_mb||'--')+' MB'},
+        {key:'Free Memory',  value:(d.mem_free_mb||'--')+' MB'},
+        {key:'Total Disk /', value:d.disk_total_bytes?formatBytes(d.disk_total_bytes):'--'},
+        {key:'Used Disk /',  value:d.disk_used_bytes?formatBytes(d.disk_used_bytes):'--'},
+        {key:'Free Disk /',  value:d.disk_free_bytes?formatBytes(d.disk_free_bytes):'--'},
+        {key:'time',        value:d.time || '--'},
+        {key:'timezone',    value:d.timezone || '--'}
+      ]);
+    })
+    .catch(function(e){
+      var t = document.getElementById('identity-tbody');
+      if(t) t.innerHTML = '<tr><td colspan="2" class="page-empty">Error: '+e.message+'</td></tr>';
+    });
+}
+window.cargarSystem = cargarSystem;
+
+/* ── USERS (de system-users.html) ── */
+function userRow(x){
+  /* password: definida | sin password | bloqueada | deshabilitada | desconocida
+     (nunca el hash). Colores: definida=verde, bloqueada/deshabilitada=ambar, sin password=rojo */
+  var pw = String(x.password||'desconocida');
+  var color = 'var(--clr-text-muted)';
+  if(pw==='definida') color='var(--accent-green,#2ecc71)';
+  else if(pw==='sin password') color='var(--danger,#e74c3c)';
+  else if(pw==='bloqueada'||pw==='deshabilitada') color='var(--accent-yellow,#f1c40f)';
+  return '<tr>'+
+    '<td style="font-weight:600;font-family:var(--font-mono);color:var(--accent-blue)">'+escHtml(x.name)+'</td>'+
+    '<td style="font-family:monospace;color:var(--clr-text-muted)">'+escHtml(x.uid)+'</td>'+
+    '<td style="font-family:monospace;color:var(--clr-text-muted);font-size:0.8rem">'+escHtml(x.home)+'</td>'+
+    '<td style="font-family:monospace;color:var(--clr-text-muted);font-size:0.8rem">'+escHtml(x.shell)+'</td>'+
+    '<td style="font-family:monospace;font-size:0.8rem;color:'+color+'">'+escHtml(pw)+'</td>'+
+  '</tr>';
+}
+window.renderUsers = function(entries){ zTable.render('users-tbody', entries, userRow); };
+
+function cargarUsers(){
+  fetchT('/api/system')
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      var users = d.users || [];
+      if(users.length) window.renderUsers(users);
+      else { var t = document.getElementById('users-tbody'); if(t) t.innerHTML = '<tr><td colspan="4" class="page-empty">Sin datos</td></tr>'; }
+    })
+    .catch(function(e){
+      var t = document.getElementById('users-tbody');
+      if(t) t.innerHTML = '<tr><td colspan="4" class="page-empty">Error: '+e.message+'</td></tr>';
+    });
+}
+window.cargarUsers = cargarUsers;
+
+/* ── SCRIPTS (de system-scripts.html) ── */
+var scripts = [];
+
+function scriptRow(x, i){
+  var srcPreview = x.src && x.src.length > 60 ? x.src.slice(0,60)+'...' : (x.src||'-');
+  var icon = x.name.includes('watchdog') ? '🛡️' : x.name.includes('setup') ? '⚙️' : '📜';
+  return '<tr>'+
+    '<td style="font-weight:600;color:var(--clr-text);font-family:monospace;font-size:.85rem">'+icon+' '+x.name+'</td>'+
+    '<td style="font-family:monospace;color:var(--clr-text-muted);font-size:.7rem;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+x.path+'</td>'+
+    '<td><span class="badge" style="background:var(--clr-border);color:var(--accent-purple);border:1px solid #a78bfa66;font-size:.7rem">'+x.policy+'</span></td>'+
+    '<td style="font-family:monospace;color:var(--clr-text-muted);font-size:.75rem">'+x.last_run+'</td>'+
+    '<td style="font-family:monospace;color:var(--accent-amber);text-align:right;font-size:.8rem">'+x.runs.toLocaleString()+'</td>'+
+    '<td style="font-family:monospace;color:var(--clr-text-muted);font-size:.7rem;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+srcPreview+'</td>'+
+    '<td style="white-space:nowrap">'+
+      '<button class="btn-ghost btn-sm" onclick="runScript('+i+')" style="font-size:0.8rem" title="Ejecutar">▶️</button> '+
+      '<button class="btn-ghost btn-sm" onclick="viewScript('+i+')" style="font-size:0.8rem" title="Ver">📄</button>'+
+    '</td>'+
+  '</tr>';
+}
+
+function renderScripts(data){
+  scripts = data||[];
+  zTable.render('scripts-tbody', scripts, scriptRow);
+}
+window.renderScripts = renderScripts
+
+function cargarScripts(){
+  fetchT('/api/system/scripts')
+    .then(function(r){ return r.json(); })
+    .then(function(data){ renderScripts(data); })
+    .catch(function(e){
+      document.getElementById('scripts-tbody').innerHTML = '<tr><td colspan="7" class="page-empty">Error al cargar: '+e.message+'</td></tr>';
+    });
+}
+window.cargarScripts = cargarScripts
+
+function runScript(idx){
+  var s = scripts[idx];
+  if(!s) return;
+  var isReboot = /reboot/i.test(s.name);
+  var msg = isReboot
+    ? '⚠️⚠️ REINICIARÁ TODO EL SERVIDOR ALPINE ⚠️⚠️\n\nSe desconectarán TODOS los clientes (PPP + hotspot) y el panel.\nEl sistema volverá solo al boot (Risp-red.start).\n\n¿REALMENTE quieres ejecutar "'+s.name+'"?"'
+    : 'Ejecutar "'+s.name+'" en el servidor?';
+  if(!confirm(msg)) return;
+  if(isReboot && !confirm('CONFIRMACIÓN FINAL: este comando hace reboot del sistema operativo. ¿Continuar?')) return;
+  fetch('/api/command', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({cmd:'sh '+s.path})
+  }).then(function(r){ return r.json(); }).then(function(res){
+    alert('Script ejecutado:\n'+JSON.stringify(res.output||res));
+    cargarScripts();
+  }).catch(function(e){ alert('Error: '+e.message); });
+}
+
+function viewScript(idx){
+  var s = scripts[idx];
+  if(!s) return;
+  fetch('/api/command', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({cmd:'head -50 '+s.path})
+  }).then(function(r){ return r.json(); }).then(function(res){
+    var output = res.output||JSON.stringify(res);
+    zModal.show('view-script-modal', '📄 '+s.name,
+      '<pre style="background:#0a0f16;color:#e2e8f0;padding:1rem;border-radius:8px;font-size:.8rem;max-height:400px;overflow:auto;white-space:pre-wrap">'+output+'</pre>',
+      'Cerrar', function(){ zModal.close('view-script-modal'); },
+      {size:'lg'}
+    );
+  });
+}
+
+function abrirAddScript(){
+  zModal.show('add-script-modal', '📜 Add Script',
+    '<p style="color:var(--clr-text-muted)">Crea el script en /usr/local/bin/ y agrega una entrada en /etc/crontabs/root manualmente.</p>',
+    'Cerrar', function(){ zModal.close('add-script-modal'); }
+  );
+}
+window.abrirAddScript = abrirAddScript
+
+/* ── SCHEDULER (de system-scheduler.html) ── */
+var tasks = [];
+
+function schedulerRow(x, i){
+  var statusClass = x.status==='enabled' ? 'badge badge-up' : 'badge badge-down';
+  var statusIcon = x.status==='enabled' ? '🟢' : '🔴';
+  var intColors = {once:'#7c3aed', '2min':'#2563eb', '5min':'#2563eb', '10min':'#16a34a', '30min':'#16a34a', '1h':'#d97706', '1d':'#a78bfa'};
+  var intColor = intColors[x.interval]||'#475569';
+  var icon = x.name.includes('watchdog') ? '🛡️' : '⏰';
+  return '<tr>'+
+    '<td style="font-weight:600;color:var(--clr-text);font-family:monospace;font-size:.85rem">'+icon+' '+x.name+'</td>'+
+    '<td style="font-family:monospace;color:var(--clr-text-muted);font-size:.8rem">'+x.start+'</td>'+
+    '<td style="font-family:monospace;color:'+intColor+';font-size:.8rem;font-weight:500">'+x.interval+'</td>'+
+    '<td style="font-family:monospace;color:var(--clr-text-muted);font-size:.8rem">'+(x.event==='none'?'—':x.event)+'</td>'+
+    '<td><span class="badge" style="background:var(--clr-border);color:var(--accent-purple);border:1px solid #a78bfa66;font-size:.7rem">'+x.policy+'</span></td>'+
+    '<td style="font-family:monospace;color:var(--accent-blue);font-size:.8rem">'+x.owner+'</td>'+
+    '<td style="font-family:monospace;color:var(--accent-amber);text-align:right;font-size:.8rem">'+(x.runs||0).toLocaleString()+'</td>'+
+    '<td><span class="'+statusClass+'">'+statusIcon+' '+x.status+'</span></td>'+
+    '<td>'+
+      '<button class="btn-ghost btn-sm" onclick="toggleScheduler('+i+')" title="Habilitar/Deshabilitar">'+(x.status==='enabled'?'⏸':'▶️')+'</button> '+
+      '<button class="btn-ghost btn-sm" onclick="deleteScheduler('+i+')" title="Eliminar" style="color:var(--accent-red)">🗑</button>'+
+    '</td>'+
+  '</tr>';
+}
+
+function renderScheduler(data){
+  tasks = data||[];
+  zTable.render('scheduler-tbody', tasks, schedulerRow);
+}
+window.renderScheduler = renderScheduler
+
+function cargarScheduler(){
+  fetchT('/api/system/scheduler')
+    .then(function(r){ return r.json(); })
+    .then(function(data){ renderScheduler(data); })
+    .catch(function(e){
+      document.getElementById('scheduler-tbody').innerHTML = '<tr><td colspan="9" class="page-empty">Error: '+e.message+'</td></tr>';
+    });
+}
+window.cargarScheduler = cargarScheduler
+
+function toggleScheduler(idx){
+  var t = tasks[idx];
+  if(!t) return;
+  if(t.status === 'enabled'){
+    fetch('/api/command', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({cmd:"sed -i '/" + t.name.replace(/'/g,"'\\''") + "/s/^/#/' /etc/crontabs/root"})
+    }).then(function(){ cargarScheduler(); });
+  } else {
+    fetch('/api/command', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({cmd:"sed -i '/#" + t.name.replace(/'/g,"'\\''") + "/s/^#//' /etc/crontabs/root"})
+    }).then(function(){ cargarScheduler(); });
+  }
+}
+window.toggleScheduler = toggleScheduler
+
+function deleteScheduler(idx){
+  var t = tasks[idx];
+  if(!t) return;
+  if(!confirm('Eliminar entrada cron "'+t.name+'"?')) return;
+  fetch('/api/command', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({cmd:"sed -i '/" + t.name.replace(/'/g,"'\\''") + "/d' /etc/crontabs/root"})
+  }).then(function(){ cargarScheduler(); });
+}
+window.deleteScheduler = deleteScheduler
+
+function abrirAddScheduler(){
+  zModal.show('add-scheduler-modal', '📅 Add Scheduled Task',
+    '<p style="color:var(--clr-text-muted)">Agrega la entrada manualmente en /etc/crontabs/root con:<br><code style="background:#0a0f16;padding:2px 6px;border-radius:4px">*/N * * * * /usr/local/bin/tu-script.sh</code></p>',
+    'Cerrar', function(){ zModal.close('add-scheduler-modal'); }
+  );
+}
+window.abrirAddScheduler = abrirAddScheduler
+
+/* ── LOGS (de system-logs.html) ── */
+function sysLogRow(x){
+  /* estilo unificado 2026-09-25: Hora | Mensaje (mismo formato que PPP y Hotspot) */
+  var p = window.logSplit(x.line || '');
+  var isErr = /error|fail|warn|panic/i.test(x.line||'');
+  return '<tr>'+
+    '<td style="padding:0.35rem 0.75rem;font-family:monospace;font-size:0.72rem;white-space:nowrap;color:var(--clr-text-muted)">'+escHtml(p[0]||'—')+'</td>'+
+    '<td style="padding:0.35rem 0.75rem;font-family:monospace;font-size:0.75rem;word-break:break-all;color:'+(isErr?'var(--danger,#e74c3c)':'var(--clr-text)')+'">'+escHtml(p[1])+'</td>'+
+  '</tr>';
+}
+window.renderSysLogs = function(entries){ zTable.render('syslog-tbody', entries, sysLogRow); };
+
+function cargarLogs(){
+  fetchT('/api/system/logs')
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(function(d){
+      var lines = Array.isArray(d) ? d : [];
+      if(lines.length) window.renderSysLogs(lines);
+      else { var t = document.getElementById('syslog-tbody'); if(t) t.innerHTML = '<tr><td colspan="2" class="page-empty">Sin logs</td></tr>'; }
+    })
+    .catch(function(e){
+      var t = document.getElementById('syslog-tbody');
+      if(t) t.innerHTML = '<tr><td colspan="2" class="page-empty">Error: '+e.message+'</td></tr>';
+    });
+}
+window.cargarLogs = cargarLogs;
+
+/* ── FILES (de system-files.html) ── */
+function fileRow(x){
+  return '<tr>'+
+    '<td style="font-weight:600;font-family:var(--font-mono);color:var(--accent-blue)">'+escHtml(x.name)+'</td>'+
+    '<td style="font-family:monospace;color:var(--clr-text-muted)">'+escHtml(String(x.size))+'</td>'+
+  '</tr>';
+}
+window.renderFiles = function(entries){ zTable.render('files-tbody', entries, fileRow); };
+
+function cargarFiles(){
+  fetchT('/api/system/files')
+    .then(function(r){ return r.json(); })
+    .then(function(files){
+      if(files && files.length) window.renderFiles(files);
+      else { var t = document.getElementById('files-tbody'); if(t) t.innerHTML = '<tr><td colspan="2" class="page-empty">Sin archivos</td></tr>'; }
+    })
+    .catch(function(e){
+      var t = document.getElementById('files-tbody');
+      if(t) t.innerHTML = '<tr><td colspan="2" class="page-empty">Error: '+e.message+'</td></tr>';
+    });
+}
+window.cargarFiles = cargarFiles;
+
+function exportarConfig(){
+  var msg = document.getElementById('cfg-msg');
+  msg.innerHTML = '<span class="text-muted">Generando export...</span>';
+  fetch('/api/system/export')
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      var blob = new Blob([JSON.stringify(d, null, 2)], {type: 'application/json'});
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Risp-config-' + (new Date().toISOString().slice(0,10)) + '.json';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      var n = Object.keys(d.components || {}).length;
+      msg.innerHTML = '<span style="color:#16a34a">Exportado: '+n+' componentes</span>';
+    })
+    .catch(function(e){ msg.innerHTML = '<span style="color:#e74c3c">Error: '+escHtml(e.message)+'</span>'; });
+}
+
+function importarConfig(file){
+  var msg = document.getElementById('cfg-msg');
+  if(!file){ return; }
+  msg.innerHTML = '<span class="text-muted">Leyendo '+escHtml(file.name)+'...</span>';
+  var reader = new FileReader();
+  reader.onload = function(){
+    if(!confirm('Importar '+file.name+'? Los archivos actuales se respaldaran como .bak-timestamp.')) return;
+    msg.innerHTML = '<span class="text-muted">Importando...</span>';
+    fetch('/api/system/import', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: reader.result
+    }).then(function(r){ return r.json(); }).then(function(d){
+      if(d.status === 'ok'){
+        var lista = (d.restored || []).join(', ');
+        msg.innerHTML = '<span style="color:#16a34a">Importados: '+lista+' (backup '+d.backup_ts+')</span>';
+        cargarFiles();
+      } else {
+        msg.innerHTML = '<span style="color:#e74c3c">Error: '+escHtml(d.error||JSON.stringify(d))+'</span>';
+      }
+    }).catch(function(e){ msg.innerHTML = '<span style="color:#e74c3c">Error: '+escHtml(e.message)+'</span>'; });
+  };
+  reader.readAsText(file);
+}
+
+function descargarHotspot(){
+  var msg = document.getElementById('hs-msg');
+  msg.innerHTML = '<span class="text-muted">Generando tar.gz...</span>';
+  fetch('/api/system/files/hotspot/download')
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.blob(); })
+    .then(function(blob){
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'hotspot-' + (new Date().toISOString().slice(0,10)) + '.tar.gz';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      msg.innerHTML = '<span style="color:#16a34a">Descargado hotspot.tar.gz ('+(blob.size/1024).toFixed(1)+' KB)</span>';
+    })
+    .catch(function(e){ msg.innerHTML = '<span style="color:#e74c3c">Error: '+escHtml(e.message)+'</span>'; });
+}
+
+function subirHotspot(file){
+  var msg = document.getElementById('hs-msg');
+  if(!file){ return; }
+  if(!confirm('Subir '+file.name+'? La carpeta hotspot actual se respaldara como hotspot.bak-timestamp.')) return;
+  msg.innerHTML = '<span class="text-muted">Subiendo '+escHtml(file.name)+'...</span>';
+  fetch('/api/system/files/hotspot/upload', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/gzip'},
+    body: file
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if(d.status === 'ok'){
+      msg.innerHTML = '<span style="color:#16a34a">Portal restaurado. Backup: '+escHtml(d.backup)+'</span>';
+    } else {
+      msg.innerHTML = '<span style="color:#e74c3c">Error: '+escHtml(d.error||JSON.stringify(d))+'</span>';
+    }
+  }).catch(function(e){ msg.innerHTML = '<span style="color:#e74c3c">Error: '+escHtml(e.message)+'</span>'; });
+}
+
+window.exportarConfig = exportarConfig;
+window.importarConfig = importarConfig;
+window.descargarHotspot = descargarHotspot;
+window.subirHotspot = subirHotspot;
+
+tabSys('general');
+</script>

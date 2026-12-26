@@ -1,0 +1,3 @@
+[target.mipsel-unknown-linux-musl]
+linker = "/root/ow-build/staging_dir/toolchain-mipsel_24kc_gcc-14.3.0_musl/bin/mipsel-openwrt-linux-musl-gcc"
+rustflags = ["-C", "target-cpu=mips32r2", "-C", "target-feature=+soft-float"]

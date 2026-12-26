@@ -1,0 +1,575 @@
+<div class="page-header">
+  <h3 class="page-title">🔌 Interfaces</h3>
+  <div style="display:flex;gap:0.5rem">
+    <button class="btn-primary" onclick="cargarTodoInterfaces()">⟳ Refrescar</button>
+  </div>
+</div>
+
+<!-- TABS: solo en navbar inferior (subnav) — sin fila interna -->
+
+<!-- SECCION LIST (interfaces) -->
+<div id="sec-if-list" class="if-sec">
+  <div class="table-responsive">
+  <table>
+    <colgroup>
+      <col style="width:auto">
+      <col style="width:auto">
+      <col style="width:auto">
+      <col style="width:100px">
+      <col style="width:100px">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>INTERFACE</th>
+        <th>MAC</th>
+        <th>STATUS</th>
+        <th style="text-align:right">TX</th>
+        <th style="text-align:right">RX</th>
+      </tr>
+    </thead>
+    <tbody id="interfaces-tbody"></tbody>
+  </table>
+  </div>
+</div>
+
+<!-- SECCION MWAN -->
+<div id="sec-if-mwan" class="if-sec" style="display:none">
+  <div class="card" style="margin-bottom:1rem;display:none" id="mwan-backend-error">
+    <div style="display:flex;align-items:center;gap:0.75rem;color:var(--accent-red)">
+      <span style="font-size:1.4rem">⚠️</span>
+      <div>
+        <strong>Backend MWAN no disponible</strong>
+        <div style="font-size:0.82rem;color:var(--clr-text-muted);margin-top:0.25rem" id="mwan-backend-msg"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:1rem">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:0.75rem 1rem 0">
+      <h3 style="margin:0">🌐 WANs</h3>
+      <button class="btn-primary btn-sm" onclick="mwan.addWan()">+ Agregar WAN</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <tr>
+          <th>#</th><th>Interfaz</th><th>IP</th><th>Gateway</th><th>Estado</th>
+          <th>Peso</th><th>Prior.</th><th>Sonda</th><th>Tabla</th><th>Marca</th><th></th>
+        </tr>
+        <tbody id="mwan-tbody">
+          <tr><td colspan="11" class="page-empty">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div style="padding:0.75rem 1rem">
+      <button class="btn-primary" id="mwan-save-btn" onclick="mwan.saveConfig()">💾 Guardar y Aplicar</button>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:1rem;padding:1rem">
+    <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap">
+      <div style="font-weight:600;font-size:1rem">&#128225; Speedtest WAN</div>
+      <span id="speedtest-btns"></span>
+      <span class="text-muted" style="font-size:0.8rem">3 rondas por WAN</span>
+    </div>
+    <div id="speedtest-result" style="margin-top:0.75rem;font-size:0.9rem"></div>
+  </div>
+  <div class="card" style="margin-bottom:1rem;padding:1rem">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap">
+      <div style="font-weight:600;font-size:1rem">&#128260; Modo de reparto y sonda</div>
+      <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.85rem">
+        <input type="checkbox" id="mwan-probe-on" onchange="mwan.toggleProbe(this.checked)"> Sonda de salud
+      </label>
+    </div>
+    <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:0.6rem;align-items:flex-end">
+      <div>
+        <label class="form-label">Modo</label>
+        <select class="form-input" id="mwan-mode" onchange="mwan.setMode(this.value)" style="min-width:200px">
+          <option value="round-robin">Round-Robin por peso</option>
+          <option value="failover">Failover (activo/pasivo)</option>
+        </select>
+      </div>
+      <div><label class="form-label">Periodo (s)</label>
+        <input type="number" class="form-input" id="mwan-probe-int" min="5" max="300" style="width:78px" onchange="mwan.setProbe('interval_s',parseInt(this.value)||30)"></div>
+      <div><label class="form-label">Fallos = DOWN</label>
+        <input type="number" class="form-input" id="mwan-probe-fail" min="1" max="10" style="width:78px" onchange="mwan.setProbe('fail_n',parseInt(this.value)||2)"></div>
+      <div><label class="form-label">Exitos = UP</label>
+        <input type="number" class="form-input" id="mwan-probe-ok" min="1" max="10" style="width:78px" onchange="mwan.setProbe('ok_n',parseInt(this.value)||1)"></div>
+      <div><label class="form-label">Sonda extra (global)</label>
+        <input type="text" class="form-input" id="mwan-probe-extra" placeholder="vacio = solo gateway" style="width:210px" onchange="mwan.setProbe('extra_target',this.value)"></div>
+    </div>
+    <div style="font-size:0.75rem;color:var(--clr-text-muted);margin-top:0.45rem" id="mwan-mode-help"></div>
+  </div>
+</div>
+
+<!-- SECCION VLANS -->
+<div id="sec-if-vlans" class="if-sec" style="display:none">
+  <div style="display:flex;gap:0.5rem;padding:8px 0">
+    <button class="btn-primary" onclick="mostrarAddVlan()">+ Agregar VLAN</button>
+  </div>
+  <table class="data-table" id="vlanTable">
+    <thead><tr>
+      <th>INTERFAZ</th><th>VLAN ID</th><th>PARENT</th>
+      <th>NATIVA</th><th>ESTADO</th><th>ACCION</th>
+    </tr></thead>
+    <tbody id="vlanBody"></tbody>
+  </table>
+</div>
+
+<style>
+.if-sec { padding:12px; }
+</style>
+
+<script>
+// FUSION 2026-08-15: /interfaces/list + /routing/mwan + /interfaces/vlans -> /interfaces
+window.API_BASE = window.location.origin;
+
+// NAVBAR INFERIOR (subnav): botones con los NOMBRES de tab (List/MWAN/VLANs)
+// — al hacer clic cambian el tab activo de esta pagina fusionada.
+var IF_TABS = [
+  {key:'list',  label:'List'},
+  {key:'mwan',  label:'MWAN'},
+  {key:'vlans', label:'VLANs'}
+];
+function renderSubnavInterfaces(which){
+  renderSubnavTabs(IF_TABS, which, 'tabInterfaces');
+}
+window.renderSubnavInterfaces = renderSubnavInterfaces;
+
+function tabInterfaces(which){
+  document.getElementById('sec-if-list').style.display = which==='list' ? '' : 'none';
+  document.getElementById('sec-if-mwan').style.display = which==='mwan' ? '' : 'none';
+  document.getElementById('sec-if-vlans').style.display = which==='vlans' ? '' : 'none';
+  // El resaltado del tab activo lo hace renderSubnavInterfaces (.sn-tab-active)
+  renderSubnavInterfaces(which);
+  if(which==='list') cargarInterfaces();
+  if(which==='mwan') mwan.loadConfig();
+  if(which==='vlans') cargarVlans();
+}
+function cargarTodoInterfaces(){ cargarInterfaces(); mwan.loadConfig(); cargarVlans(); }
+window.tabInterfaces = tabInterfaces;
+window.cargarTodoInterfaces = cargarTodoInterfaces;
+
+/* ── SECCION MWAN (de routing-mwan.html) ── */
+var mwan = {
+  wans: [],
+  status: {},
+  availIfaces: [],
+  // Paso 3: modo y sonda reales (antes el modo era solo texto informativo)
+  mode: 'round-robin',
+  probe: {enabled: true, interval_s: 30, fail_n: 2, ok_n: 1, extra_target: ''},
+
+  updateHelp: function(){
+    var el = document.getElementById('mwan-mode-help');
+    if(!el) return;
+    if(this.mode === 'failover'){
+      el.innerHTML = 'Failover activo/pasivo: TODO el trafico nuevo sale por la WAN activa (menor Prioridad; 0 = WAN1). El resto de WANs quedan de respaldo. Si la activa cae, se recalcula el reparto, se re-ancla el tunel WG a la WAN viva y se purgan SOLO las conexiones de la WAN caida (los clientes reconectan solos). Al volver, los flujos existentes NO se mueven (sticky).';
+    } else {
+      var w = this.wans.map(function(x){ return Math.max(1, parseInt(x.weight)||1); });
+      var t = w.reduce(function(a,b){ return a+b; }, 0) || 1;
+      var pct = w.map(function(x){ return Math.round(x*100/t)+'%'; }).join(' / ');
+      el.innerHTML = 'Round-Robin: cada conexion nueva se reparte al azar segun el Peso de cada WAN (ahora '+pct+'). Si una WAN cae (Fallos = DOWN por la sonda), sale del reparto y las demas absorben su trafico.'
+        + ' El tunel WG se ancla a la WAN activa (menor Prioridad) para no perder el acceso remoto.';
+    }
+  },
+
+  setMode: function(v){ this.mode = v; this.updateHelp(); },
+  toggleProbe: function(on){ this.probe.enabled = !!on; },
+  setProbe: function(k,v){ this.probe[k] = v; },
+
+  loadConfig: function(){
+    var self = this;
+    Promise.all([
+      fetchT('/api/interfaces').then(function(r){ return r.json(); }).then(function(d){
+        self.availIfaces = (d || []).filter(function(x){
+          return x.type === 'ethernet' || x.type === 'vlan';
+        });
+      }).catch(function(){}),
+      fetchT('/api/mwan/config').then(function(r){
+        if(!r.ok) throw new Error('HTTP '+r.status);
+        return r.json();
+      }).then(function(data){
+        self.config = data;
+        self.loaded = true;
+        self._initialized = false;
+        // Paso 3: modo y sonda reales desde el backend + estado en los controles
+        if(data && data.mode) self.mode = data.mode;
+        if(data && data.probe) self.probe = Object.assign({enabled:true,interval_s:30,fail_n:2,ok_n:1,extra_target:''}, data.probe);
+        var el;
+        if((el=document.getElementById('mwan-mode'))) el.value = self.mode;
+        if((el=document.getElementById('mwan-probe-on'))) el.checked = !!self.probe.enabled;
+        if((el=document.getElementById('mwan-probe-int'))) el.value = self.probe.interval_s;
+        if((el=document.getElementById('mwan-probe-fail'))) el.value = self.probe.fail_n;
+        if((el=document.getElementById('mwan-probe-ok'))) el.value = self.probe.ok_n;
+        if((el=document.getElementById('mwan-probe-extra'))) el.value = self.probe.extra_target||'';
+        self.updateHelp();
+      }).catch(function(err){
+        console.error('MWAN config error:', err);
+        // FIX 2026-08-21: sin esto, render() ve loaded=false y status={}
+        // -> deja "Cargando..." para SIEMPRE. Marcar cargado aunque falle
+        // para que render muestre la ultima config/error.
+        self.loaded = true;
+        self.configError = err.message;
+      }),
+      fetchT('/api/mwan/status').then(function(r){
+        if(!r.ok) throw new Error('HTTP '+r.status);
+        return r.json();
+      }).then(function(data){
+        self.status = data || {};
+        document.getElementById('mwan-backend-error').style.display = 'none';
+      }).catch(function(err){
+        document.getElementById('mwan-backend-error').style.display = 'block';
+        document.getElementById('mwan-backend-msg').textContent = 'Error: '+err.message;
+      })
+    ]).then(function(){
+      self.render();
+      updateSpeedtestBtns();
+    });
+  },
+
+  addWan: function(){
+    var idx = this.wans.length;
+    this.wans.push({iface:'', ip:'', gateway:'', weight:1, priority:0, probe_target:'', table:10+idx*10, mark:idx+1});
+    this.render();
+    this.updateHelp();
+  },
+
+  removeWan: function(idx){
+    this.wans.splice(idx,1);
+    this.render();
+  },
+
+  render: function(){
+    var self = this;
+    var s = this.status || {};
+    var tbody = document.getElementById('mwan-tbody');
+    if(!tbody) return;
+    if(!this.loaded && Object.keys(s).length===0){
+      // FIX 2026-08-21: antes dejaba "Cargando..." para siempre si la API
+      // no respondia (sin timeout). Ahora con fetchT() loadConfig SIEMPRE
+      // marca loaded=true (aunque falle) y render muestra error o ultima config.
+      if(this.configError){
+        tbody.innerHTML = '<tr><td colspan="9" class="page-empty" style="color:var(--accent-red)">Error cargando config MWAN: '+escHtml(this.configError)+'</td></tr>';
+      } else {
+        tbody.innerHTML = '<tr><td colspan="9" class="page-empty">Cargando...</td></tr>';
+      }
+      return;
+    }
+    var cfg = this.config;
+    if(!this._initialized){
+      this._initialized = true;
+      if(cfg && cfg.wans && cfg.wans.length){
+        this.wans = cfg.wans.map(function(w,i){
+          return {iface: w.iface||'', ip: w.ip||'', gateway: w.gateway||'', weight: w.weight||1, priority: w.priority||0, probe_target: w.probe_target||'', table: w.table||(10+i*10), mark: w.mark||(i+1)};
+        });
+      } else if(cfg && cfg.wans && typeof cfg.wans === 'object' && !Array.isArray(cfg.wans)){
+        var keys = Object.keys(cfg.wans).sort();
+        this.wans = keys.map(function(k,i){
+          var w = cfg.wans[k];
+          return {iface: w.iface||'', ip: w.ip||'', gateway: w.gateway||'', weight: w.weight||1, priority: w.priority||0, probe_target: w.probe_target||'', table: w.table||(10+i*10), mark: w.mark||(i+1)};
+        });
+      }
+      if(this.wans.length===0 && Object.keys(s).length>0){
+        var keys = Object.keys(s).filter(function(k){ return k.match(/^wan\d+$/); });
+        this.wans = keys.sort().map(function(k, i){
+          var sw = s[k] || {};
+          return {iface: sw.iface||'', ip: sw.ip||'', gateway: sw.gateway||'', weight: 1, priority: 0, probe_target: '', table: 10+i*10, mark: i+1};
+        });
+      }
+      if(this.wans.length===0){
+        this.wans = [{iface:'', ip:'', gateway:'', weight:1, table:10, mark:1}];
+      }
+    }
+
+    var html = '';
+    var colors = ['var(--accent-blue)','var(--accent-purple)','#22c55e','#f472b6','#f59e0b','#14b8a6'];
+    for(var i=0; i<this.wans.length; i++){
+      var w = this.wans[i];
+      var num = 'WAN'+(i+1);
+
+      var opts = '<option value="">— seleccionar —</option>';
+      for(var j=0; j<self.availIfaces.length; j++){
+        var ifname = self.availIfaces[j].name.split('@')[0];
+        opts += '<option value="'+ifname+'"'+(w.iface===ifname?' selected':'')+'>'+ifname+'</option>';
+      }
+
+      var sw = s['wan'+(i+1)] || {};
+      var detectedIp = sw.ip || '';
+      var statusText = sw.status ? (sw.status==='up'?'🟢 up':'🔴 down') : '—';
+      var tab = w.table || (10+i*10);
+      var mk = w.mark || (i+1);
+
+      html += '<tr>'+
+        '<td style="font-weight:600;color:'+colors[i%colors.length]+'">'+num+'</td>'+
+        '<td><select class="form-input" style="width:110px;font-family:monospace;font-size:0.8rem" data-idx="'+i+'" onchange="mwan.updateWan('+i+',\'iface\',this.value)">'+opts+'</select></td>'+
+        '<td><input type="text" class="form-input" style="width:130px;font-family:monospace;font-size:0.8rem" value="'+w.ip.replace(/"/g,'&quot;')+'" placeholder="'+detectedIp+'" onchange="mwan.updateWan('+i+',\'ip\',this.value)"></td>'+
+        '<td><input type="text" class="form-input" style="width:130px;font-family:monospace;font-size:0.8rem" value="'+w.gateway.replace(/"/g,'&quot;')+'" placeholder="gateway" onchange="mwan.updateWan('+i+',\'gateway\',this.value)"></td>'+
+        '<td style="font-weight:600">'+statusText+'</td>'+
+        '<td><input type="number" class="form-input" style="width:55px;font-size:0.8rem" value="'+w.weight+'" min="1" max="100" onchange="mwan.updateWan('+i+',\'weight\',parseInt(this.value)||1)"></td>'+
+        '<td><input type="number" class="form-input" style="width:50px;font-size:0.8rem" value="'+(w.priority||0)+'" min="0" max="99" title="Prioridad en modo failover (menor = activa). 0 = auto por marca" onchange="mwan.updateWan('+i+',\'priority\',parseInt(this.value)||0)"></td>'+
+        '<td><input type="text" class="form-input" style="width:120px;font-size:0.8rem" value="'+String(w.probe_target||'').replace(/"/g,'&quot;')+'" placeholder="solo gateway" title="IP extra a sondear con -I <ip WAN> (drill/salida real)" onchange="mwan.updateWan('+i+',\'probe_target\',this.value)"></td>'+
+        '<td style="font-family:monospace;font-size:0.8rem">'+tab+'</td>'+
+        '<td style="font-family:monospace;font-size:0.8rem">'+mk+'</td>'+
+        '<td>'+(self.wans.length>1 ? '<button class="btn-ghost btn-sm" onclick="mwan.removeWan('+i+')" title="Eliminar" style="color:var(--accent-red)">✕</button>' : '')+'</td>'+
+        '</tr>';
+    }
+    tbody.innerHTML = html;
+    self.updateHelp();
+  },
+
+  updateWan: function(idx, field, val){
+    this.wans[idx][field] = val;
+  },
+
+  showMsg: function(msg, isError){
+    var el = document.getElementById('mwan-backend-error');
+    el.style.display = 'block';
+    el.style.backgroundColor = isError ? 'var(--accent-red-bg, #3b1219)' : 'var(--accent-green-bg, #0d2818)';
+    document.getElementById('mwan-backend-msg').textContent = msg;
+  },
+
+  saveConfig: function(){
+    if(!this.loaded){ alert('Espera a que cargue la configuración'); return; }
+    var self = this;
+    var wans = this.wans.map(function(w,i){
+      return {iface: w.iface, ip: w.ip||'', gateway: w.gateway, weight: parseInt(w.weight)||1,
+              priority: parseInt(w.priority)||0, probe_target: w.probe_target||'',
+              table: parseInt(w.table)||(10+i*10), mark: parseInt(w.mark)||(i+1)};
+    });
+    document.getElementById('mwan-save-btn').textContent = '⏳ Guardando...';
+    fetchT('/api/mwan/config', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        mode: this.mode,
+        distribution: (this.config && this.config.distribution) || '50/50',
+        probe: {
+          enabled: !!this.probe.enabled,
+          interval_s: parseInt(this.probe.interval_s)||30,
+          fail_n: parseInt(this.probe.fail_n)||2,
+          ok_n: parseInt(this.probe.ok_n)||1,
+          extra_target: this.probe.extra_target||''
+        },
+        wans: wans
+      })
+    }, 20000)
+      .then(function(r){ return r.json(); })
+      .then(function(resp){
+        self.showMsg('✅ '+(resp.message||'Config guardada'));
+        document.getElementById('mwan-save-btn').textContent = '💾 Guardar y Aplicar';
+        self.loadConfig();
+      })
+      .catch(function(err){
+        self.showMsg('❌ Error: '+err.message, true);
+        document.getElementById('mwan-save-btn').textContent = '💾 Guardar y Aplicar';
+      });
+  }
+};
+window.mwan = mwan;
+
+function updateSpeedtestBtns(){
+  var box = document.getElementById('speedtest-btns');
+  if(!box) return;
+  var s = (window.mwan && mwan.status) || {};
+  var keys = Object.keys(s).filter(function(k){ return /^wan\d+$/.test(k); }).sort();
+  if(!keys.length && window.mwan && mwan.config && mwan.config.wans){
+    keys = Object.keys(mwan.config.wans).sort();
+  }
+  var h = '';
+  for(var i=0;i<keys.length;i++){
+    var k = keys[i];
+    var w = s[k] || {};
+    var lbl = k.toUpperCase() + (w.iface ? ' ('+w.iface+')' : '');
+    h += '<button class="btn-ghost btn-sm" id="st-'+k+'" onclick="runSpeedtest(\''+k+'\')">&#9654; '+lbl+'</button> ';
+  }
+  box.innerHTML = h;
+}
+window.updateSpeedtestBtns = updateSpeedtestBtns;
+
+function runSpeedtest(wan){
+  var btn = document.getElementById('st-'+wan);
+  var out = document.getElementById('speedtest-result');
+  if(btn) btn.disabled = true;
+  out.innerHTML = '<span class="text-muted">Probando '+wan+' (3 rondas, ~1-2 min)...</span>';
+  fetch('/api/system/speedtest', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({wan: wan, n: 3})
+  }).then(function(r){
+    // El backend devuelve TEXTO plano en los errores (500): leer como texto y
+    // parsear solo si es JSON (antes r.json() daba "Unexpected token 's'").
+    return r.text().then(function(t){
+      if(!r.ok) throw new Error(t || ('HTTP '+r.status));
+      try { return JSON.parse(t); } catch(e){ throw new Error(t || 'respuesta invalida'); }
+    });
+  }).then(function(d){
+    if(!d.ok){
+      out.innerHTML = '<span style="color:var(--clr-danger,#e74c3c)">Error: '+(d.error||JSON.stringify(d))+'</span>';
+      return;
+    }
+    var h = '<div style="font-weight:600;margin-bottom:0.4rem">'+escHtml(d.wan.toUpperCase())+' ('+escHtml(d.iface)+' '+escHtml(d.ip)+')</div>';
+    h += '<table style="font-size:0.85rem;border-collapse:collapse"><tr style="color:var(--clr-text-muted)"><th style="text-align:left;padding:2px 10px 2px 0">ronda</th><th style="text-align:left;padding:2px 10px">↓ down</th><th style="text-align:left;padding:2px 10px">↑ up</th><th style="text-align:left;padding:2px 10px">ping</th><th style="text-align:left;padding:2px 10px">server</th></tr>';
+    for(var i=0;i<d.rondas.length;i++){
+      var r = d.rondas[i];
+      h += '<tr><td style="padding:2px 10px 2px 0">'+(i+1)+'</td>'+
+        '<td style="padding:2px 10px;color:#16a34a;font-family:monospace">'+r.down+' Mbps</td>'+
+        '<td style="padding:2px 10px;color:#2563eb;font-family:monospace">'+r.up+' Mbps</td>'+
+        '<td style="padding:2px 10px;font-family:monospace">'+r.ping+' ms</td>'+
+        '<td style="padding:2px 10px;color:var(--clr-text-muted)">'+escHtml(r.server)+'</td></tr>';
+    }
+    h += '<tr style="border-top:1px solid #444"><td style="padding:4px 10px 2px 0;font-weight:600">MEDIA</td>'+
+      '<td style="padding:4px 10px;color:#16a34a;font-weight:600;font-family:monospace">'+d.media.down+' Mbps</td>'+
+      '<td style="padding:4px 10px;color:#2563eb;font-weight:600;font-family:monospace">'+d.media.up+' Mbps</td>'+
+      '<td style="padding:4px 10px;font-family:monospace">'+d.media.ping+' ms</td><td></td></tr></table>';
+    h += '<div class="text-muted" style="margin-top:0.4rem;font-size:0.8rem">Historial ('+d.historial.muestras+' muestras): media ↓ '+d.historial.media_down+' Mbps / ↑ '+d.historial.media_up+' Mbps</div>';
+    out.innerHTML = h;
+  }).catch(function(e){
+    out.innerHTML = '<span style="color:var(--clr-danger,#e74c3c)">Error: '+escHtml(e.message)+'</span>';
+  }).then(function(){
+    if(btn) btn.disabled = false;
+  });
+}
+window.runSpeedtest = runSpeedtest;
+
+/* ── SECCION VLANS (de interfaces-vlans.html) ── */
+window.cargarVlans = function(retries) {
+  retries = retries || 0;
+  var tbody = document.getElementById('vlanBody');
+  if(!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="6" class="page-empty">Cargando...</td></tr>';
+  fetchT(API_BASE + '/api/vlans', {cache: 'no-store'}, 5000).then(function(r){
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then(function(data){
+    if (!data || !data.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="page-empty">Sin VLANs configuradas</td></tr>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < data.length; i++) {
+      var v = data[i];
+      var vid = v.vlan_id || v.id || '';
+      var nativeVal = v.native;
+      var isNativeBool = nativeVal === true || nativeVal === 'true' || nativeVal === 'nativa';
+      var nativeBadge = isNativeBool ? '<span class="badge badge-success">nativa</span>' : '<span class="badge badge-secondary">' + escHtml(''+nativeVal) + '</span>';
+      var vlanIdDisplay = isNativeBool ? '-' : ('' + vid);
+      var statusColor = v.status === 'up' ? '🟢' : (v.status === 'down' ? '🔴' : '🟡');
+      html += '<tr>' +
+        '<td><strong>' + escHtml(v.name) + '</strong></td>' +
+        '<td>' + vlanIdDisplay + '</td>' +
+        '<td>' + escHtml(v.parent || '-') + '</td>' +
+        '<td>' + nativeBadge + '</td>' +
+        '<td>' + statusColor + ' ' + escHtml(v.status || 'unknown') + '</td>' +
+        '<td>' +
+        '<button class="btn btn-sm btn-secondary" onclick="vlanEdit(\'' + escHtml(v.name).replace(/'/g,"\\'") + '\',\'' + escHtml(v.parent || "").replace(/'/g,"\\'") + '\',\'' + vlanIdDisplay + '\')" title="Configurar">✏️</button> ' +
+        '<button class="btn btn-sm btn-danger" onclick="vlanDelete(\'' + escHtml(v.name).replace(/'/g,"\\'") + '\')" title="Eliminar">🗑</button>' +
+        '</td></tr>';
+    }
+    tbody.innerHTML = html;
+  }).catch(function(err){
+    if (retries < 3) {
+      setTimeout(function(){ cargarVlans(retries + 1); }, 1000);
+    } else {
+      tbody.innerHTML = '<tr><td colspan="6" class="page-empty">Error al cargar VLANs: ' + err.message + '</td></tr>';
+    }
+  });
+};
+
+window.mostrarAddVlan = function() {
+  // Parents disponibles: bridges y ethernets (para VLAN nativa sobre puerto)
+  fetchT(API_BASE + '/api/interfaces', {cache: 'no-store'}, 5000).then(function(r){ return r.json(); }).then(function(data){
+    var parents = (data || []).filter(function(x){
+      return x.type === 'bridge' || x.type === 'ethernet' || x.type === 'vlan';
+    }).map(function(x){ return x.name.split('@')[0]; });
+    // Dedupe y quitar vlan ya existentes como parent (br0.881 -> usar br0)
+    parents = parents.filter(function(v,i,a){ return a.indexOf(v)===i; });
+    var parentOpts = '<option value="">— seleccionar —</option>';
+    for (var i=0;i<parents.length;i++) parentOpts += '<option value="'+escHtml(parents[i])+'">'+escHtml(parents[i])+'</option>';
+    var formHtml =
+      '<div class="form-group">'+
+        '<label class="form-label">Parent</label>'+
+        '<select id="vlanAddParent" class="form-input">'+parentOpts+'</select>'+
+      '</div>'+
+      '<div class="form-group">'+
+        '<label class="form-label">VLAN ID</label>'+
+        '<input id="vlanAddId" class="form-input" type="number" min="1" max="4094" placeholder="881">'+
+      '</div>'+
+      '<div class="form-group">'+
+        '<label class="form-label" style="display:flex;align-items:center;gap:6px;cursor:pointer">'+
+          '<input type="checkbox" id="vlanAddNative" style="width:auto"> Nativa (sin tag)'+
+        '</label>'+
+      '</div>';
+    zModal.show('vlanAddModal', '➕ Agregar VLAN', formHtml, 'Crear', vlanAddSave, {size:'sm', cols:2});
+  }).catch(function(){
+    alert('Error cargando interfaces');
+  });
+};
+
+window.vlanAddSave = function() {
+  var parent = document.getElementById('vlanAddParent').value;
+  var vid = parseInt(document.getElementById('vlanAddId').value, 10);
+  var native = document.getElementById('vlanAddNative').checked;
+  if(!parent){ alert('Parent requerido'); return; }
+  if(!native && (!vid || vid < 1 || vid > 4094)){ alert('VLAN ID invalido (1-4094)'); return; }
+  fetch(API_BASE + '/api/vlans', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({vlan_id: vid, parent: parent, native: native})
+  }).then(function(r){ return r.json(); }).then(function(resp){
+    if (resp.success) {
+      zModal.close('vlanAddModal');
+      cargarVlans();
+    } else {
+      alert(resp.error || 'Error al crear VLAN');
+    }
+  }).catch(function(e){ alert('Error de conexion: '+e.message); });
+};
+
+window.vlanDelete = function(name) {
+  if (!confirm('Eliminar VLAN ' + name + '?')) return;
+  fetch(API_BASE + '/api/vlans/delete', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({name: name})
+  }).then(function(r){
+    return r.json();
+  }).then(function(resp){
+    if (resp.success) cargarVlans();
+  }).catch(function(){});
+};
+
+window.vlanEdit = function(name, parent, vid) {
+  var formHtml =
+    '<div class="form-group span-2">'+
+      '<label class="form-label">VLAN</label>'+
+      '<input class="form-input" value="' + escHtml(name) + '" readonly style="background:#1a2332;color:#ccc">'+
+    '</div>'+
+    '<div class="form-group span-2">'+
+      '<label class="form-label">Descripción / Título</label>'+
+      '<input id="vlanEditTitle" class="form-input" placeholder="ej: CLIENTES" value="">'+
+    '</div>';
+
+  zModal.show('vlanEditModal', '✏️ Editar VLAN: ' + escHtml(name), formHtml, 'Guardar', vlanEditSave, {size:'sm', cols:2});
+};
+
+window.vlanEditSave = function() {
+  var nameInput = document.querySelector('#vlanEditModal input.form-input[readonly]');
+  if (!nameInput) { zModal.close('vlanEditModal'); return; }
+  var name = nameInput.value;
+  var title = document.getElementById('vlanEditTitle').value || '';
+
+  fetch(API_BASE + '/api/vlans/title', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({name: name, title: title})
+  }).then(function(r){ return r.json(); }).then(function(resp){
+    if (resp.success) {
+      zModal.close('vlanEditModal');
+      cargarVlans();
+    } else {
+      alert(resp.error || 'Error al actualizar');
+    }
+  }).catch(function(){
+    alert('Error de conexion');
+  });
+};
+
+tabInterfaces('list');
+</script>
