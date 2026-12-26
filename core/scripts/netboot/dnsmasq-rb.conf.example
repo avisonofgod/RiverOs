@@ -1,0 +1,16 @@
+interface=enp0s31f6
+bind-interfaces
+port=0
+no-resolv
+no-hosts
+dhcp-range=192.168.88.50,192.168.88.100,255.255.255.0,1h
+bootp-dynamic
+dhcp-boot=riveros-6.12.94-initramfs-kernel.bin
+# TFTP deshabilitado: lo sirve tftp_plain.py (512 B sin OACK) para descartar
+# corrupcion del npk por negociacion de opciones con RouterBOOT.
+# enable-tftp
+# tftp-root=/root/rb750gr3
+log-dhcp
+log-facility=/root/rb750gr3/dnsmasq.log
+dhcp-leasefile=/root/rb750gr3/dnsmasq.leases
+pid-file=/root/rb750gr3/dnsmasq.pid

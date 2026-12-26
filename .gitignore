@@ -6,3 +6,6 @@ build_dir/
 staging_dir/
 tmp/
 .duckai-*
+
+# excepcion: bins de referencia de los perfiles versionados
+!core/perfiles/*/bin/*.bin

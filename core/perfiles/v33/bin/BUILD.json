@@ -1,16 +1,39 @@
 {
-  "version": "6c8492de",
-  "fecha": "2026-09-02T03:25:16-04:00",
+  "perfil": "v33",
+  "version": "710960a9",
+  "fecha": "2026-12-25T23:23:00-04:00",
   "kernel": "6.12.94",
-  "bin": "bin/targets/ramips/mt7621/riveros-ramips-mt7621-mikrotik_routerboard-750gr3-initramfs-kernel.bin",
-  "bin_sha256": "6c8492de141d245c4cb6d6426a5bdc8d605b83d38fde9bd020c56c8a459131b3",
-  "bin_bytes": "4200220",
-  "config_sha256": "2858a779559fee5ecb8d86f6418da4d169d9409f13e19d4743da5f053c10f111",
-  "symbols": {"y": 727, "m": 21},
-  "initramfs_cpio_files": 528,
-  "initramfs_apps": 67,
-  "target_packages_default": "base-files ca-bundle dnsmasq dropbear firewall4 fstools kmod-crypto-hw-eip93 kmod-gpio-button-hotplug kmod-leds-gpio kmod-nft-offload kmod-usb3 libc libgcc libustream-mbedtls logd mtd netifd nftables odhcp6c odhcpd-ipv6only ppp ppp-mod-pppoe procd-ujail uci uclient-fetch urandom-seed urngd ",
-  "toolchain": "toolchain-mipsel_24kc_gcc-14.3.0_musl",
-  "entry": "0x80b71000",
-  "max_bytes": 6987776
+  "arbol_openwrt_commit": "6bad5f205030b2c2636491f4eaf36c22f14a5d9b",
+  "kernel_config_sha256": "ver core/perfiles/v33/kernel.config",
+  "bin_initramfs": {
+    "archivo": "core/perfiles/v33/bin/riveros-6.12.94-v33-initramfs-kernel.bin",
+    "bytes": 4308188,
+    "sha256": "710960a93017ecb3c818670b464381bce6081594eaacf2a87022e98c237fb734",
+    "entry": "0x80b71000",
+    "max_bytes": 6987776,
+    "uso": "netboot / RAM (dhcp-boot en el loader)"
+  },
+  "bin_sysupgrade": {
+    "archivo": "core/perfiles/v33/bin/riveros-6.12.94-v33-squashfs-sysupgrade.bin",
+    "bytes": 4522612,
+    "sha256": "6c46035dde11021a0ac11176010e8f4631f473242aed77c1e4e464cdccf3685f",
+    "kernel_bloques_64k": 47,
+    "kernel_sha256": "8fc3290884047697bb92ad22dad3b06b75e48d43b3e5e654d0ad5fd587141ba2",
+    "squashfs_bloques_64k": 23,
+    "total_bloques_64k": 70,
+    "uso": "escribir en /dev/mtdblock6 desde offset 0 (PART_NAME=firmware)"
+  },
+  "requisitos_kernel_para_nand": [
+    "CONFIG_SQUASHFS=y",
+    "CONFIG_JFFS2_FS=y",
+    "CONFIG_OVERLAY_FS=y"
+  ],
+  "validado_en_hardware": {
+    "fecha": "2026-12-25",
+    "equipo": "RB750GR3 mmips, RouterBOOT 6.47.10 (PLAIN v6)",
+    "netboot_ram": "OK (DHCP 192.168.88.3, ssh root sin password/clave)",
+    "nand": "OK: arranca de flash, /overlay jffs2, ssh por wan 192.168.88.3 (ether1) con authorized_keys y por lan 192.168.10.1 (ether2-5)",
+    "nota": "ver core/docs/nand-flash.md y restauracion-nueva-maquina.md"
+  },
+  "nota": "El binario historico 6c8492de (4 200 220 B) NO esta en el repo ni en el host. Este rebuild (710960a9) es el vigente: incluye CONFIG_SQUASHFS/JFFS2/OVERLAY_FS (arranque de NAND) y es el validado en hardware el 2026-12-25."
 }

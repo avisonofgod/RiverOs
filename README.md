@@ -27,20 +27,29 @@ docs/archive/   OBSOLETO: KERNELDESDE0 (sesiones E1/E2 con rootfs propio,
                 artifacts-obsoletos, target-test.config
 ```
 
-## Imagen v33 (reconstruida 2026-12-25)
+## Imagen v33 (vigente, 2026-12-25)
 
-- `riveros-6.12.94-initramfs-kernel.bin` 4 270 252 B sha256
-  `a3639153…490e40` — netboot/RAM (entry 0x80b71000, dtb=1)
-- `openwrt-…-squashfs-sysupgrade.bin` 4 457 076 B sha256 `34903486…d6a6`
-  — PLAIN v6 (RouterBOOT 6.47.10; NUNCA `-v7`), 46 bloques kernel yaffs +
-  23 de squashfs
-- Arranca **de NAND** (verificado: ping 192.168.88.3 tras reboot).
-  Requiere `CONFIG_SQUASHFS=y` + `CONFIG_JFFS2_FS=y` en `v33/kernel.config`
-  (sin ellos el kernel es solo-initramfs y no monta raíz desde flash).
-- Red: lan br-lan 192.168.10.1 (lan2-5 = ether2-5), wan 192.168.88.3
-  (ether1). 192.168.88.0/24 queda para el loader netboot.
-- SSH: dropbear (`dropbear -s -g`: solo clave en modo NAND). Password dev
-  del overlay `rbadmin2026` (CAMBIAR en producción).
+Bins versionados en `core/perfiles/v33/bin/` (ver `bin/SHA256`, `bin/BUILD.json`):
+- `riveros-6.12.94-v33-initramfs-kernel.bin` 4 308 188 B sha256
+  `710960a9…f734` — netboot/RAM (entry 0x80b71000, dtb=1)
+- `riveros-6.12.94-v33-squashfs-sysupgrade.bin` 4 522 612 B sha256
+  `6c46035d…685f` — PLAIN v6 (RouterBOOT 6.47.10; NUNCA `-v7`), 47 bloques
+  kernel yaffs + 23 de squashfs = 70
+
+Arranca **de NAND** y por **netboot**. Requisitos del kernel
+(`make check` los valida): `CONFIG_SQUASHFS=y`, `CONFIG_JFFS2_FS=y`,
+`CONFIG_OVERLAY_FS=y`. Con `OVERLAY_FS` ausente el equipo hace ping pero
+`ssh` da REFUSED (sin overlay, `/etc` read-only y dropbear no crea host keys).
+
+Red: lan br-lan 192.168.10.1 (lan2-5 = ether2-5), wan 192.168.88.3
+(ether1). 192.168.88.0/24 queda para el loader netboot. SSH: dropbear con
+`authorized_keys` (root sin password en initramfs); no hay firewall en la
+imagen, asi que el ssh entra por wan y por lan.
+Password dev del overlay: `rbadmin2026` (CAMBIAR en producción).
+
+Instrucciones completas (restaurar en maquina nueva, compilar, flashear,
+pitfalls): **`core/docs/restauracion-nueva-maquina.md`**; layout de flash y
+hallazgos: `core/docs/nand-flash.md`.
 
 ## Estado
 

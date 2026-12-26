@@ -2,33 +2,43 @@
 
 Cada variante es AUTOCONTENIDA: configs + bin de referencia + contrato del
 arbol + comando de build. Comparten el mismo arbol OpenWrt (ver
-v33/ARBOL.md) y el mismo core/scripts/build-kernel.sh (parametrizado).
+`v33/ARBOL.md`) y `core/scripts/build-kernel.sh`.
 
-## v33/ — ULTIMO MINIMO FUNCIONAL (produccion)
+## v33/ — PERFIL MINIMO FUNCIONAL (vigente, validado 2026-12-25)
 
-Kernel 6.12.94 sin dataplane extra (727 =y / 21 =m) + framework OpenWrt
-minimo (netifd/procd/uci/dropbear/busybox). Es el UNICO binario validado en
-hardware con red estable (2/2 + 1/1 + control 1/1).
+Kernel 6.12.94 minimo (730 simbolos =y; sin IPv6, sin WLAN, sin netfilter,
+sin ppp) + framework OpenWrt minimo (procd, netifd, uci, dropbear, busybox).
+Sin firewall4/nftables/dnsmasq/odhcpd/ppp en el rootfs (squashfs 1.44 MB).
 
-- target.config — paquetes (framework)
-- kernel.config — config kernel v33 (sin NF_TABLES/sched/PPP)
-- bin/riveros-6.12.94-v33-initramfs-kernel.bin — binario FUNCIONAL sha 6c8492de
-- bin/SHA256, bin/BUILD.json — verificacion
-- ARBOL.md — estado exacto del arbol para reproducir
+- `target.config` — paquetes del framework
+- `kernel.config` — config del kernel. **DEBE tener** `CONFIG_SQUASHFS=y`,
+  `CONFIG_JFFS2_FS=y` y `CONFIG_OVERLAY_FS=y` (arranque de NAND + overlay
+  persistente + ssh); `make check` lo valida
+- `ARBOL.md` — estado exacto del arbol OpenWrt para reproducir
+- `bin/riveros-6.12.94-v33-initramfs-kernel.bin` — netboot/RAM (4 308 188 B)
+- `bin/riveros-6.12.94-v33-squashfs-sysupgrade.bin` — NAND (4 522 612 B,
+  47 bloques de kernel yaffs + 23 de squashfs = 70 de 64 KiB)
+- `bin/SHA256`, `bin/BUILD.json` — hashes, layout y estado de validacion
 
-Build:
-./core/scripts/build-kernel.sh [arbol] core/perfiles/v33/target.config core/perfiles/v33/kernel.config
-Esperado: sha 6c8492de141d245c4cb6d6426a5bdc8d605b83d38fde9bd020c56c8a459131b3
+Verificado en hardware (RB750Gr3, RouterBOOT 6.47.10 PLAIN v6):
+- netboot RAM: DHCP 192.168.88.3 + ssh
+- NAND: arranca de flash, `/dev/mtdblock9 on /overlay type jffs2`,
+  ssh por wan 192.168.88.3 (ether1) y por lan 192.168.10.1 (ether2-5)
 
-HALLAZGO 2026-09-03 (CRITICO, en investigacion): el flujo actual de
-build-kernel.sh NO reproduce el v33: rebuild = sha 87fefec3 (mismo target/
-kernel config, mismo arbol commit 6bad5f2050) y el rebuild NO da red en
-hardware (el 6c8492de si, probado mismo dia 3/3). Diferencia = pasos nuevos
-del flujo (make defconfig + rm root-ramips + package/compile) y/o files del
-device post-PR #1. El bin versionado en bin/ ES el funcional; NO reemplazarlo
-con rebuilds hasta resolver la reproducibilidad.
+Build / regenerar / flashear: `core/docs/restauracion-nueva-maquina.md`.
+Historial de hashes y causas de fallo: `core/docs/nand-flash.md` sec. 6/6b/6c.
 
-## risp/ — VARIANTE EXPERIMENTAL (v33 + dataplane Risp)
+Historial v33:
+- `6c8492de` — bin historico "funcional" (4 200 220 B). NO esta en el repo
+  ni en el host; se perdio. No intentar reproducirlo a ciegas.
+- `0ad666f7` — 1er rebuild 2026-12-25: sin SQUASHFS -> solo RAM.
+- `a3639153` — 2do rebuild: con SQUASHFS/JFFS2 -> arranca de NAND, LAN rota
+  (bridge en sintaxis vieja), sin OVERLAY_FS -> sin ssh en NAND.
+- `710960a9` — rebuild vigente (initramfs) / `6c46035d` (sysupgrade):
+  + OVERLAY_FS, bridge con `config device`, guard de rename-ports corregido,
+  authorized_keys y dropbear en background. **Unico validado completo.**
+
+## risp/ — VARIANTE EXPERIMENTAL (v33 + dataplane Risp, en pausa)
 
 Kernel v33 + dataplane =y builtin (nf_tables/conntrack/sch_htb/ppp/pppoe/
 ifb/tun/wg) + paquetes userspace (nftables-nojson, ip-full, tc-full, ppp,
@@ -36,30 +46,27 @@ ppp-mod-pppoe, ppp-mod-radius, rp-pppoe-server).
 
 ESTADO 2026-09-03: kernel dataplane VALIDADO en hardware (F2 sha 28200332,
 red OK 1/1). Con paquetes userspace EXTRA en el initramfs: 4/4 netboots SIN
-red (causa bajo investigacion — los extras rompen el boot de red del
-framework; v33 control OK mismo dia).
+red (causa bajo investigacion).
 
-- kernel.config — v33 + dataplane =y
-- target.config — framework + paquetes risp (dnsmasq incluido)
-- target-test.config — framework + solo nft/tc/ppp/rp-pppoe (sin dnsmasq)
+- `kernel.config` — v33 + dataplane =y
+- `target.config` — framework + paquetes risp (dnsmasq incluido)
 
 Build:
-./core/scripts/build-kernel.sh [arbol] core/perfiles/risp/target.config core/perfiles/risp/kernel.config
-Variante test:
-./core/scripts/build-kernel.sh [arbol] core/perfiles/risp/target-test.config core/perfiles/risp/kernel.config
+`./core/scripts/build-kernel.sh [arbol] core/perfiles/risp/target.config core/perfiles/risp/kernel.config`
 
 ## Historial de bins (shas)
 
-- 6c8492de — v33 FUNCIONAL (produccion)
+- 710960a9 / 6c46035d — v33 vigente (initramfs / sysupgrade), validado NAND
+- 6c8492de — v33 historico (perdido)
 - 28200332 — risp F2: kernel dataplane =y, framework puro — RED OK (1/1)
 - d08962f4 — risp: +libcurl/userspace (build 5) — sin probar (pkg incorrecto)
-- 045195da — risp: nft/tc/pppd/dnsmasq userspace — SIN RED (1/1 intento)
+- 045195da — risp: nft/tc/pppd/dnsmasq userspace — SIN RED
 - 3e3b4b6b — risp kernel LIMPIO (build 9, sin dnsmasq) — SIN RED
 - b37786db — risp kernel config F2 (=m) + test — SIN RED
 - dec657c2 — risp verif. SKIP_PKG (build 8) — no netbooteado
 
 ## Nota
 
-Los configs auxiliares de trabajo (min/base/uci) viven en core/configs/;
-core/perfiles/ contiene las variantes versionadas por perfil (v33 y risp),
-cada una con su bin de referencia y contrato de arbol.
+Los configs auxiliares de trabajo (min/base/uci) viven en `core/configs/`;
+lo obsoleto de sesiones viejas (E1/E2, kernel 5.10, rootfs propio sin
+procd) esta archivado en `docs/archive/`.
